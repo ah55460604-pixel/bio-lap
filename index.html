@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>المختبر العملي الافتراضي — BIOL 205</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a real teaching lab — calm, exact, no gamey chrome.
+   IDEA: the bench itself is the interface; you handle objects, not buttons.
+   PICTURE: a wall + epoxy bench scene with instruments, racks, reagents and hand tools.
+   COLOUR and TYPE: cool lab wall, black epoxy bench, nitrile-blue UI accent, safety red/amber alerts; IBM Plex Sans Arabic.
+   LAYOUT: bench (picture) | protocol, alerts, notebook; stacks below 1100px. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1113);--panel:light-dark(#f4f5f7,#171a1d);--card:light-dark(#fff,#1d2024);
+--ink:light-dark(#14171a,#eceef0);--mute:light-dark(#5a626b,#9ea6af);--line:light-dark(#dde1e5,#2c3137);
+--blue:light-dark(#2856d8,#7f9dff);--err:light-dark(#c3311c,#ff8068);--warn:light-dark(#9a5a00,#ffb54f);--ok:light-dark(#1d7346,#62d39b);
+--errS:light-dark(#fdeeea,#3a1d18);--warnS:light-dark(#fff5e2,#33270f);--okS:light-dark(#e8f6ee,#15301f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #f2bd2c;outline-offset:2px}
+.top{background:#2856d8;color:#fff;padding:14px max(2vw,14px) 0;display:flex;flex-wrap:wrap;gap:6px 24px;align-items:flex-end;justify-content:space-between}
+.top h1{margin:0;font-size:clamp(20px,2.4vw,28px);line-height:1.15}
+.top p{margin:2px 0 10px;font-size:14px;opacity:.9}
+.tabs{display:flex;gap:4px;overflow-x:auto}
+.tabs button{flex:none;border:0;background:transparent;color:#fff;padding:10px 14px;min-height:44px;border-radius:10px 10px 0 0;opacity:.85;cursor:pointer;font-weight:500}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1;font-weight:700}
+.lab{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;padding:12px max(1.4vw,10px) 32px;max-width:1800px;margin:0 auto}
+@media(max-width:1100px){.lab{grid-template-columns:minmax(0,1fr)}}
+.stageWrap{overflow-x:auto;border-radius:14px;background:#1a1e23}
+.stage{position:relative;min-width:980px}
+#sv{display:block;width:100%;height:auto;aspect-ratio:1280/760;touch-action:none;user-select:none;-webkit-user-select:none}
+#sv text{font-family:"IBM Plex Sans Arabic",sans-serif}
+#sv [data-o]{cursor:grab}#sv [data-p]{cursor:pointer}#sv.dragging,#sv.dragging *{cursor:grabbing!important}
+.how{font-size:14px;color:var(--mute);margin:8px 2px 0;line-height:1.6}
+.how b{color:var(--ink)}
+.hover{position:absolute;pointer-events:none;background:rgba(15,18,21,.92);color:#eef1f4;font-size:13px;line-height:1.45;padding:7px 10px;border-radius:8px;max-width:300px;z-index:5;display:none;white-space:pre-line}
+.volEdit{position:absolute;z-index:6;width:96px;font-size:16px;padding:6px 8px;border-radius:8px;border:2px solid #2856d8;direction:ltr;text-align:right;background:#fff;color:#111}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:14px}
+.box h2{font-size:17px;margin:0 0 8px;line-height:1.3}
+.obj{font-size:14px;color:var(--mute);margin:0 0 10px}
+ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:5px;counter-reset:s}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;font-size:14px;line-height:1.45;padding:6px 8px;border-radius:9px;border:1px solid var(--line);background:var(--card)}
+ol.steps li::before{content:counter(s);display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--line);font-size:12px;font-weight:600}
+ol.steps li.d{color:var(--mute)}ol.steps li.d::before{content:"✓";background:var(--ok);color:#fff}
+ol.steps li.x{border-color:var(--warn)}ol.steps li.x::before{content:"!";background:var(--warn);color:#fff}
+ol.steps li.c{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}ol.steps li.c::before{background:var(--blue);color:#fff}
+ol.steps .h{display:none;color:var(--mute);font-size:13px;margin-top:3px}ol.steps li.c .h{display:block}
+#alerts{display:grid;gap:6px;max-height:380px;overflow-y:auto}
+.al{border-inline-start:4px solid var(--warn);background:var(--warnS);border-radius:8px;padding:6px 10px;font-size:13.5px;line-height:1.45}
+.al.err{border-color:var(--err);background:var(--errS)}.al.ok{border-color:var(--ok);background:var(--okS)}.al.info{border-color:var(--blue);background:var(--card)}
+.al time{font-size:12px;color:var(--mute);margin-inline-end:6px;direction:ltr;display:inline-block}
+.al .fx{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.al.new{animation:fl .9s}@keyframes fl{from{box-shadow:0 0 0 3px #f2bd2c}}
+@media(prefers-reduced-motion:reduce){.al.new{animation:none}}
+.nb{font-size:14px;line-height:1.55}.nb table{border-collapse:collapse;width:100%;margin:6px 0}.nb td,.nb th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:start}.nb td.n{direction:ltr;text-align:left;white-space:nowrap}
+.nb input{width:150px;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:var(--card);direction:ltr;font-size:16px}
+.res{border:1px solid var(--ok);background:var(--okS);border-radius:10px;padding:8px 12px;margin-top:8px}
+.res.bad{border-color:var(--warn);background:var(--warnS)}
+.res ul{margin:4px 0 0;padding-inline-start:18px}
+.empty{color:var(--mute);font-size:13px}
+.scope{position:absolute;top:10px;left:10px;width:440px;background:#0f1215;border:1px solid #39424b;border-radius:14px;padding:10px;z-index:4;color:#e8ecef;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.scope[hidden]{display:none}
+.sHead{display:flex;align-items:center;gap:10px;font-size:14px;margin-bottom:8px}.sHead b{font-size:15px}
+.sHead button{margin-inline-start:auto;width:36px;height:36px;border-radius:50%;border:1px solid #4a545e;background:#1c2126;color:#fff;cursor:pointer;font-size:18px}
+.sBody{display:grid;grid-template-columns:minmax(0,1fr) 54px;gap:8px;align-items:center}
+#scC{width:100%;aspect-ratio:1;border-radius:50%;background:#000;display:block;touch-action:none;cursor:crosshair}
+.turret{display:grid;gap:8px;justify-items:center}
+.turret svg{width:54px;height:auto;cursor:pointer}
+.sFoot{font-size:13px;margin-top:8px;color:#c9d1d9;line-height:1.5}
+.sFoot b{color:#fff;font-size:16px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div><h1>المختبر العملي الافتراضي — BIOL 205</h1><p>تعامل مع الأدوات نفسها: اسحب، أدخل الطرف في السائل، اضغط المكبس بإصبعك، وشغّل الأجهزة من لوحاتها.</p></div>
+  <nav class="tabs" id="tabs" role="tablist"></nav>
+</header>
+<main class="lab">
+  <section>
+    <div class="stageWrap"><div class="stage" id="stage">
+      <svg id="sv" viewBox="0 0 1280 760" role="application" aria-label="منضدة المختبر"><defs id="defs"></defs><g id="world"></g><g id="lensG"></g></svg>
+      <div class="hover" id="hover"></div>
+      <input class="volEdit" id="volEdit" type="number" step="any" hidden aria-label="الحجم">
+      <div class="scope" id="scope" hidden>
+        <div class="sHead"><b>المجهر الضوئي</b><span id="objLbl"></span><button id="scClose" aria-label="أبعد عينك عن العدسة">×</button></div>
+        <div class="sBody"><canvas id="scC" width="440" height="440"></canvas>
+          <div class="turret" id="turret"></div></div>
+        <div class="sFoot" id="sFoot"></div>
+      </div>
+    </div></div>
+    <p class="how" id="how"></p>
+    <p class="how"><b>التحكم:</b> اسحب أي أداة بيدك • زر المكبس العلوي: اسحبه لأسفل (التوقف الأول ثم مقاومة ثم الثاني) ولأعلى للتحرير — يبقى حيث تتركه، ونقر مزدوج عليه = تحرير سريع • العداد: اسحب عليه لأعلى/لأسفل أو انقره لكتابة الحجم • زر القذف الرمادي على جانب المايكروبايبيت • نقر على الغطاء = فتح/إغلاق • نقر مزدوج على أنبوب = قلبه • عجلة المضخة في الماصة المدرجة: اسحبها لأعلى للسحب ولأسفل للتفريغ • الأجهزة: انقر الغطاء/المفتاح/START واسحب الأقراص • ساعة الحائط: سرعة الوقت • العدسة: اسحبها من إطارها.</p>
+  </section>
+  <aside>
+    <div class="box"><h2 id="eTitle"></h2><p class="obj" id="eObj"></p><ol class="steps" id="steps"></ol></div>
+    <div class="box"><h2>تنبيهات المختبر</h2><div id="alerts"></div></div>
+    <div class="box"><h2>دفتر المختبر والنتيجة</h2><div class="nb" id="nb"></div></div>
+  </aside>
+</main>
+<script>
+{
+/* ================= utilities ================= */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const gauss=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+const fx=(v,d=0)=>Number(v).toFixed(d);
+const fV=v=>v>=1000?fx(v/1000,v>=10000?1:2)+' mL':fx(v,v<10?2:v<100?1:0)+' µL';
+const YB=470,YF=690;
+
+/* ================= mixtures ================= */
+const M=(c={},s={})=>({c:{...c},s:{...s}});
+const mv=m=>{let t=0;for(const k in m.c)t+=m.c[k];return t};
+function msplit(m,v){const tot=mv(m),o=M();if(tot<=0||v<=0)return o;const f=Math.min(1,v/tot);
+ for(const k in m.c){const a=m.c[k]*f;o.c[k]=a;m.c[k]-=a;if(m.c[k]<1e-7)delete m.c[k]}
+ for(const k in m.s){const a=m.s[k]*f;o.s[k]=a;m.s[k]-=a;if(Math.abs(m.s[k])<1e-9)delete m.s[k]}return o}
+function madd(a,b){for(const k in b.c)a.c[k]=(a.c[k]||0)+b.c[k];for(const k in b.s)a.s[k]=(a.s[k]||0)+b.s[k];return a}
+const DEN={blood:1.06,saline:1.005,water:1,tkm1:1.01,tkm2:1.01,np40:1.02,sds:1.02,nacl:1.19,etoh:.79,iso:.786,te:1,dnas:1.005,buf:1.01,pcia:1.12,cia:1.45,pel:1.2};
+const ORGK=['pcia','cia'];
+const orgV=m=>(m.c.pcia||0)+(m.c.cia||0);
+const isOrg=m=>orgV(m)>mv(m)*.5;
+const mden=m=>{const v=mv(m);if(!v)return 1;let d=0;for(const k in m.c)d+=(DEN[k]||1)*m.c[k];return d/v};
+const CN={blood:'دم',saline:'محلول ملحي 0.9%',water:'ماء مقطر',tkm1:'TKM1',tkm2:'TKM2',np40:'Nonidet P-40',sds:'SDS',nacl:'NaCl',etoh:'إيثانول',te:'TE',dnas:'محلول DNA',pcia:'PCIA',cia:'CIA',iso:'أيزوبروبانول',buf:'محلول Tris',pel:'راسب'};
+
+/* ================= vessel geometry ================= */
+const VT={
+ micro:{n:'أنبوب ميكرو 1.5 mL',H:74,W:22,cap:1500,prof:'cone',cone:.38,capT:'hinge'},
+ micro2:{n:'أنبوب 2 mL',H:80,W:24,cap:2000,prof:'round',capT:'hinge'},
+ f15:{n:'أنبوب مخروطي 15 mL',H:158,W:28,cap:15000,prof:'cone',cone:.15,capT:'screw',capC:'#2f6fe0'},
+ edta:{n:'أنبوب EDTA (غطاء بنفسجي)',H:104,W:22,cap:6000,prof:'round',capT:'stopper',capC:'#8d5fd3'},
+ bottle:{n:'زجاجة كاشف',H:112,W:58,cap:120000,prof:'flat',mouth:10,neck:.84,capT:'screw',capC:'#3a3f46'},
+ amber:{n:'زجاجة كهرمانية',H:112,W:58,cap:120000,prof:'flat',mouth:10,neck:.84,capT:'screw',capC:'#3a3f46',amber:1},
+ beaker:{n:'كأس',H:84,W:84,cap:250000,prof:'flat',capT:null}};
+function hwN(t,hn){const s=VT[t];if(s.prof==='cone')return hn<s.cone?.12+.88*hn/s.cone:1;
+ if(s.prof==='round'){const r=.14;return hn<r?.04+.96*Math.sqrt(Math.max(0,1-((r-hn)/r)**2)):1}
+ if(s.neck&&hn>s.neck)return s.mouth/(s.W/2-2);return 1}
+const VTAB={};
+for(const t in VT){const N=200,a=[0];let acc=0;for(let i=1;i<=N;i++){const h=(i-.5)/N;acc+=hwN(t,h)**2;a.push(acc)}const k=VT[t].cap*1.06/acc;VTAB[t]=a.map(x=>x*k)}
+function h2v(t,hn){const a=VTAB[t],N=200;hn=clamp(hn,0,1);const i=Math.min(N-1,Math.floor(hn*N)),f=hn*N-i;return a[i]+(a[i+1]-a[i])*f}
+function v2h(t,v){const a=VTAB[t],N=200;if(v<=0)return 0;if(v>=a[N])return 1;let lo=0,hi=N;while(hi-lo>1){const m=(lo+hi)>>1;if(a[m]<v)lo=m;else hi=m}return (lo+(v-a[lo])/(a[hi]-a[lo]))/N}
+const innerR=v=>VT[v.vt].W/2-2,innerH=v=>VT[v.vt].H-4;
+const yOfH=(v,hn)=>v.y-2-hn*innerH(v);
+const vtot=v=>v.L.reduce((a,l)=>a+mv(l.m),0);
+
+/* ================= reference data ================= */
+const PIP={P10:{min:.5,max:10,fine:.02,coarse:.5,dec:2,tips:['w'],cv:.012,col:'#a7b2be'},
+ P20:{min:2,max:20,fine:.02,coarse:1,dec:2,tips:['w','y'],cv:.006,col:'#f39a3c'},
+ P200:{min:20,max:200,fine:.2,coarse:10,dec:1,tips:['y'],cv:.003,col:'#f2bd2c'},
+ P1000:{min:100,max:1000,fine:1,coarse:50,dec:0,tips:['b'],cv:.002,col:'#4a86e8'}};
+const TIPS={w:{n:'Tip شفاف 10 µL',cap:20,L:30,W:3.6,col:'rgba(232,239,244,.8)'},y:{n:'Tip أصفر 200 µL',cap:200,L:44,W:4.6,col:'rgba(242,195,58,.82)'},b:{n:'Tip أزرق 1000 µL',cap:1000,L:62,W:6.2,col:'rgba(74,134,232,.78)'}};
+const PPE={coat:'معطف المختبر',gloves:'قفازات نتريل',goggles:'نظارة واقية'};
+const SPEEDS=[{n:'تلقائي',v:10/60},{n:'×10',v:10/60},{n:'×60',v:1},{n:'×600',v:10},{n:'×3600',v:60}];
+
+/* ================= state ================= */
+let S=null;const STATES={};let EI=0;
+const O=id=>S.o[id];
+function add(o){S.objs.push(o);S.o[o.id]=o;return o}
+const LQ=(c,s,n)=>({k:'liq',m:M(c,s),n:n||''});
+function V(id,vt,x,y,opt={}){return add({id,t:'v',vt,x,y,cap:VT[vt].capT?(opt.cap||'closed'):null,L:opt.L||[],str:null,role:opt.role||'empty',
+ name:opt.name||VT[vt].n,sh:opt.sh||'',lab:opt.lab||null,ev:[],contam:new Set(),bub:0,inv:0,vort:0,mixAt:-1e9,tIn:{},fz:0,rot:0,dry:0,in:null,tipIn:0,flag:{}})}
+const MPo=(id,model,x,y)=>add({id,t:'mp',model,vol:PIP[model].max/2,d:0,x,y,hx:x,hy:y,tip:null,sh:false,noise:1});
+const now=()=>S.t;
+function rec(v,e,d={}){v.ev.push({e,at:now(),...d})}
+const tubes=()=>S.objs.filter(o=>o.t==='v');
+
+/* ================= alerts ================= */
+const AK={};
+function note(lvl,msg,fix,key){if(key&&key.startsWith('ppe')){S.pw=S.pw||{};if(performance.now()-(S.pw[key]||-1e9)<45000)return;S.pw[key]=performance.now()}if(key){if(AK[S.ei+key]&&now()-AK[S.ei+key]<2&&performance.now()-(AK['r'+S.ei+key]||0)<4000)return;AK[S.ei+key]=now();AK['r'+S.ei+key]=performance.now()}
+ S.alerts.unshift({lvl,msg,fix,tm:clockStr(),n:++S.an});if(S.alerts.length>120)S.alerts.pop();S.aDirty=true}
+function clockStr(){const m=Math.floor(S.t),h=Math.floor(m/60)%24;return String(8+h>23?(8+h)-24:8+h).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
+function ppeCheck(kind){const need=kind==='phenol'?['coat','gloves','goggles']:kind==='blood'?['coat','gloves']:['gloves'];
+ const miss=need.filter(k=>!S.ppe[k]);if(miss.length)note('err',(kind==='phenol'?'تتعامل مع الفينول/الكلوروفورم':kind==='blood'?'تتعامل مع دم بشري':'تتعامل مع الكواشف')+' دون: '+miss.map(k=>PPE[k]).join('، ')+'.','اضغط على أدوات الوقاية المعلقة على الحائط لارتدائها.','ppe'+kind)}
+
+/* ================= vessel operations ================= */
+function addToVessel(v,m,info){const vol=mv(m);if(vol<=0&&!Object.keys(m.s).length)return;
+ const comps=Object.keys(m.c);rec(v,'add',{c:{...m.c},vol});
+ if(m.c.cia)v.ciaAt=v.ciaAt||now();if(m.c.pcia&&!v.pciaAt)v.pciaAt=now();if(m.c.iso&&!v.isoAt)v.isoAt=now();
+ if(info&&info.sub&&info.li>=0&&v.L[info.li]&&['liq','org','emul'].includes(v.L[info.li].k)&&(v.L[info.li].k==='emul'||(isOrg(v.L[info.li].m)===isOrg(m)&&Math.abs(mden(v.L[info.li].m)-mden(m))<.03)))madd(v.L[info.li].m,m);
+ else{const org=isOrg(m),d=mden(m);let placed=false;
+  const top=v.L[v.L.length-1];
+  if(top&&top.k==='liq'&&!org&&Math.abs(mden(top.m)-d)<.025){madd(top.m,m);placed=true}
+  if(!placed){const L={k:org?'org':'liq',m,n:''};let i=v.L.length;
+   while(i>0){const b=v.L[i-1];if(['pel','int'].includes(b.k))break;if(org!==isOrg(b.m)||b.k==='emul'){if(mden(b.m)<d)i--;else break}else if(mden(b.m)<d-.02)i--;else break}
+   v.L.splice(i,0,L)}}
+ v.mixed=false;
+ const tot=vtot(v),cap=VT[v.vt].cap*1.05;if(tot>cap){let ex=tot-cap;for(let i=v.L.length-1;i>=0&&ex>0;i--){const t=Math.min(ex,mv(v.L[i].m));msplit(v.L[i].m,t);ex-=t}
+  v.L=v.L.filter(l=>mv(l.m)>.001||l.k==='pel');note('err','فاض '+vName(v)+' وانسكب جزء من محتواه.','تحقق من الحجم الكلي قبل الإضافة؛ السعة '+fV(VT[v.vt].cap)+'.','ovf'+v.id)}
+ if(comps.some(k=>ORGK.includes(k)))ppeCheck('phenol');if(m.c.blood)ppeCheck('blood');
+ S.dirty=true}
+function takeFromVessel(v,amount,li){const out=M();let need=amount;if(li<0)return {m:out,air:amount};
+ const order=[];for(let i=li;i<v.L.length;i++)order.push(i);
+ for(const i of order){if(need<=1e-6)break;const L=v.L[i];const av=mv(L.m);if(av<=0)continue;const t=Math.min(need,av);madd(out,msplit(L.m,t));need-=t;
+  if(L.k==='pel'){note('warn','سحبت جزءاً من الراسب ('+(L.n||'pellet')+') في '+vName(v)+'.','أبقِ الطرف فوق الراسب عند سحب الطافي.','pel'+v.id)}
+  if(L.k==='int'&&i!==li)note('warn','دخلت الطبقة البينية (بروتين) إلى الطرف.','لا تكن طماعاً: اترك جزءاً من الطور المائي فوق الطبقة البينية.','int'+v.id)}
+ if(need>1e-6&&li>0){const lo=v.L[li-1];const st=cumStart(v,li);const tipV=S._tipV||0;
+  if(tipV-st<Math.max(15,mv(v.L[li].m)*.15+20)){const t=Math.min(need,mv(lo.m));if(t>0){madd(out,msplit(lo.m,t));need-=t;
+   note('warn','وصل الطرف إلى الطبقة السفلية ('+layerName(lo)+') وسحب منها.','أخرج الطرف قبل أن ينخفض السطح إلى حد الطبقة السفلية.','low'+v.id)}}}
+ v.L=v.L.filter(l=>mv(l.m)>.0005||(l.k==='pel'&&Object.keys(l.m.s).some(k=>l.m.s[k]>.001)));
+ rec(v,'take',{vol:amount-need,li});S.dirty=true;return {m:out,air:need}}
+const cumStart=(v,li)=>{let c=0;for(let i=0;i<li;i++)c+=mv(v.L[i].m);return c};
+function layerName(L){if(L.n)return L.n;if(L.k==='org')return 'الطور العضوي';if(L.k==='emul')return 'مستحلب';if(L.k==='int')return 'طبقة بينية';if(L.k==='pel')return 'راسب';
+ const m=L.m,v=mv(m);if(m.c.blood&&(m.s.rbc||0)/v>.05)return 'دم';if(m.c.blood&&(m.s.rbc||0)/v<.02&&!m.c.np40&&!m.c.saline)return 'بلازما';return 'طور مائي'}
+const vName=v=>v.sh?v.name+' ('+v.sh+')':v.name;
+
+/* mixing, lysis, chemistry */
+function mixVessel(v,kind,amt=1){const open=v.cap==='open';
+ if(open&&(kind==='inv'||kind==='vortex')&&vtot(v)>0){const loss=kind==='inv'?.3:.08;v.L.forEach(l=>msplit(l.m,mv(l.m)*loss));v.L=v.L.filter(l=>mv(l.m)>.001);
+  note('err',(kind==='inv'?'قلبت ':'شغّلت الـ Vortex على ')+vName(v)+' والغطاء مفتوح: انسكب جزء من المحتوى ('+Math.round(loss*100)+'%).','أغلق الغطاء بإحكام قبل القلب أو المزج.','spill'+v.id)}
+ const pels=v.L.filter(l=>l.k==='pel');const res=kind==='inv'?.5:kind==='hold'?0:1;
+ const aq=M(),org=M();let hasOrg=false,hasAq=false;
+ v.L.forEach(l=>{if(l.k==='pel'){const part=msplit(l.m,mv(l.m)*res);const pv=part.c.pel||0;delete part.c.pel;madd(aq,part);if(pv)aq.c.water=(aq.c.water||0)+pv*.0;hasAq=true;return}
+  if(l.k==='int'){madd(aq,l.m);return}
+  if(l.k==='emul'){const o=M({pcia:l.m.c.pcia||0,cia:l.m.c.cia||0});delete l.m.c.pcia;delete l.m.c.cia;madd(org,o);madd(aq,l.m);hasOrg=true;hasAq=true;return}
+  if(isOrg(l.m)){madd(org,l.m);hasOrg=true}else{madd(aq,l.m);hasAq=true}});
+ const keepP=pels.map(l=>l).filter(l=>mv(l.m)>.001||Object.keys(l.m.s).length);
+ const nl=keepP.filter(l=>res<1);
+ if(hasOrg&&hasAq&&mv(aq)>0){const e={k:'emul',m:madd(aq,org),n:'مستحلب'};nl.push(e)}
+ else{if(mv(org)>0)nl.push({k:'org',m:org,n:''});if(mv(aq)>0||Object.keys(aq.s).length)nl.push({k:'liq',m:aq,n:''})}
+ v.L=nl;v.mixed=true;v.mixAt=now();
+ if(kind==='inv'){v.inv++;}if(kind==='pip')v.pmix=(v.pmix||0)+1;
+ rec(v,'mix',{kind,amt});
+ if(v.str&&kind==='vortex'){const lq=v.L[v.L.length-1];if(lq){lq.m.s.dnaP=(lq.m.s.dnaP||0)+(v.str.s.dnaP||0);lq.m.s.shw=(lq.m.s.shw||0)+(v.str.s.dnaP||0)*.8}v.str=null;note('err','الـ Vortex فتّت خيوط الـ DNA المترسبة.','بعد إضافة الإيثانول اقلب الأنبوب برفق فقط.','shs'+v.id)}
+ chem(v,kind,amt);S.dirty=true}
+function chem(v,kind,amt){v.L.forEach(l=>{if(l.k!=='liq'&&l.k!=='emul')return;const m=l.m,vol=mv(m);if(vol<=0)return;
+ const np=(m.c.np40||0)*.1/vol;
+ if(np>=.004&&((m.s.rbc||0)>0||(m.s.wbc||0)>0)){const f=Math.min(1,np/.009);const r=(m.s.rbc||0)*f;m.s.rbc=(m.s.rbc||0)-r;m.s.heme=(m.s.heme||0)+r*330;m.s.cells=(m.s.cells||0)*(1-f);
+  const w=(m.s.wbc||0)*f;m.s.wbc=(m.s.wbc||0)-w;m.s.nuc=(m.s.nuc||0)+w}
+ const sds=(m.c.sds||0)*.1/vol;
+ if(sds>=.002&&(m.s.nuc||0)>0&&!(v.flag.sdsMixed)){const x=m.s.nuc*.3;m.s.nuc-=x;m.s.dna=(m.s.dna||0)+x;m.s.prot=(m.s.prot||0)+x*1.2;v.flag.sdsMixed=1}
+ if(kind==='vortex'&&(m.s.dna||0)>1){m.s.shw=(m.s.shw||0)+m.s.dna*Math.min(1,amt/40)*.5}
+ if(kind==='pip'&&(m.s.dna||0)>1){const p=S._mixTip||'b';m.s.shw=(m.s.shw||0)+m.s.dna*(p==='b'?.004:.03)}
+ if(l.k==='emul'&&kind==='vortex'){const fr=1-Math.exp(-amt/70);const x=(m.s.prot||0)*fr*.97;m.s.prot-=x;m.s.protD=(m.s.protD||0)+x;
+  const lp=(m.s.lip||0)*fr;m.s.lip-=lp;if(m.c.pcia){m.s.phen=Math.max(m.s.phen||0,(vol-orgV(m))*.007)}
+  if(m.c.cia&&!m.c.pcia){m.s.phen=(m.s.phen||0)*Math.exp(-amt/40)}}
+ const alc=(m.c.etoh||0)+(m.c.iso||0);
+ if(alc/vol>=.38&&(m.s.dna||0)>.5&&(kind==='inv'||kind==='vortex'||kind==='pip')){const thr=(m.c.etoh||0)>(m.c.iso||0)?.55:.38;
+  if(alc/vol>=thr){const sh=(m.s.shw||0)/((m.s.dna||0)+1e-9);const x=m.s.dna*.9;m.s.dna-=x;
+   if(m.c.etoh&&kind==='inv'&&sh<.45&&x>15&&!v.flag.fastEt){v.str=v.str||M();v.str.s.dnaP=(v.str.s.dnaP||0)+x;v.str.s.prot=(v.str.s.prot||0)+(m.s.prot||0)*.05;m.s.prot=(m.s.prot||0)*.95;v.str.s.heme=(v.str.s.heme||0)+(m.s.heme||0)*.02;m.s.heme=(m.s.heme||0)*.98;
+    note('ok','ظهرت خيوط DNA بيضاء في '+vName(v)+'.','التقطها بالخطاف الزجاجي.','str'+v.id)}
+   else m.s.dnaP=(m.s.dnaP||0)+x}}})}
+/* centrifugation */
+function separate(v,rpm,min,dk,imb){const tot=M();const oldP=v.L.filter(l=>l.k==='pel');v.L.forEach(l=>{if(l.k!=='pel')madd(tot,l.m)});if(v.str){madd(tot,v.str);v.str=null}
+ delete tot.c.pel;const pelOld=0;
+ const ref=(r,t)=>clamp((rpm*rpm*min)/(r*r*t),0,1.2)*(imb?.65:1);
+ const Ec=dk==='cent'?ref(2500,10):ref(2000,2),Ep=ref(12000,5),Ed=ref(12000,5),Ef=ref(9000,1.5);
+ const L=[];const s=tot.s;const vol=mv(tot);
+ const take=(k,f)=>{const x=(s[k]||0)*Math.min(1,f);s[k]=(s[k]||0)-x;return x};
+ /* cellular */
+ const rbcVol=s.rbc||0,lysed=(tot.c.np40||0)>0||(s.heme||0)>(rbcVol*330*.3);
+ if(rbcVol>vol*.12&&!lysed&&Ec>.3){const e=Math.min(1,Ec);const r=take('rbc',e),cells=take('cells',e),w=take('wbc',e),n=take('nuc',e),hm=take('heme',e*.0);
+  const rm=M({pel:r},{rbc:r,cells});const bm=M({pel:Math.max(4,w*.25+n*.25)},{wbc:w,nuc:n});
+  const bl=tot.c.blood||0;const bf=Math.min(bl,r+(bm.c.pel));tot.c.blood=bl-bf;
+  L.push({k:'pel',m:rm,n:'كريات حمراء'});L.push({k:'pel',m:bm,n:'طبقة بيضاء (Buffy coat)'})}
+ else{const e=Math.min(1,Ec);const r=take('rbc',e),cells=take('cells',e),w=take('wbc',e),n=take('nuc',e);
+  if(r+w+n>.5){const pv=r+(w+n)*.45+20;const trapped=msplit(tot,Math.min(pv*.6,mv(tot)*.5));const pm=madd(M({pel:pv},{rbc:r,cells,wbc:w,nuc:n}),trapped);
+   L.push({k:'pel',m:pm,n:r>40?'راسب أحمر (خلايا غير محللة)':'راسب نووي'})}}
+ const nacl=(tot.c.nacl||0)*5/Math.max(vol,1);
+ if((tot.c.sds||0)>0&&nacl>=.6&&((s.prot||0)>0)){const f=Math.min(.95,nacl/1.6*.95)*Math.min(1,Ep);const p=take('prot',f),sd=f;const pm=M({pel:30+p*.01},{protP:p});
+  const ss=(tot.c.sds||0)*sd*.85;tot.c.sds-=ss;pm.c.pel+=ss*.2;madd(pm,msplit(tot,Math.min(30,mv(tot)*.03)));L.push({k:'pel',m:pm,n:'راسب بروتيني'})}
+ const dp=(s.dnaP||0);if(dp>.05&&Ed>.2){const x=take('dnaP',Math.min(1,Ed));const pm=M({pel:2+x*.02},{dnaP:x,shw:take('shw',x/((x+(s.dna||0))||1))});
+  pm.s.prot=take('prot',.04);pm.s.phen=take('phen',.08);pm.s.heme=take('heme',.02);L.push({k:'pel',m:pm,n:'راسب DNA'})}
+ if((s.deb||0)>0){const x=take('deb',Math.min(1,Ed+.3));L.push({k:'pel',m:M({pel:4},{deb:x}),n:'راسب حطام'})}
+ /* phases */
+ const o=orgV(tot);
+ if(o>0&&mv(tot)-o>0){const om=M({pcia:tot.c.pcia||0,cia:tot.c.cia||0},{lip:s.lip||0});delete tot.c.pcia;delete tot.c.cia;delete s.lip;
+  if(Ef>.25){const pd=take('protD',Ef>.6?1:.6);L.push({k:'org',m:om,n:''});if(pd>0)L.push({k:'int',m:M({pel:6+pd*.25},{protD:pd}),n:'طبقة بينية (بروتين)'});L.push({k:'liq',m:tot,n:''})}
+  else L.push({k:'emul',m:madd(tot,om),n:'مستحلب'})}
+ else L.push({k:isOrg(tot)?'org':'liq',m:tot,n:''});
+ if(pelOld&&!L.some(l=>l.k==='pel'))0;
+ oldP.forEach(op=>{const same=L.find(l=>l.k==='pel'&&l.n===op.n);if(same)madd(same.m,op.m);else L.unshift(op)});
+ v.L=L.filter(l=>mv(l.m)>.001);v.mixed=false;v.bub=0;
+ rec(v,'spin',{rpm,min,dk,E:Math.min(Ec,Ep)});S.dirty=true}
+
+/* ================= pipette mechanics ================= */
+function tipInfo(x,y){/* what is at point (x,y)? */
+ const ts=tubes();if(S._inside){const i=ts.findIndex(v=>v.id===S._inside);if(i>0)ts.unshift(ts.splice(i,1)[0])}
+ for(const v of ts){if(hiddenV(v))continue;const s=VT[v.vt];const R=innerR(v);const hn=(v.y-2-y)/innerH(v);
+  if(Math.abs(x-v.x)<=R+.5&&hn>=-.001&&hn<=1){const vat=h2v(v.vt,hn);const tot=vtot(v);let li=-1,c=0;for(let i=0;i<v.L.length;i++){c+=mv(v.L[i].m);if(vat<=c+1e-6){li=i;break}}
+   const hw=hwN(v.vt,hn)*R;return {v,hn,vat,sub:vat<tot&&tot>0,li,wall:Math.abs(x-v.x)>=hw-1.8,bottom:hn<.02}}}
+ for(const h of S.objs.filter(o=>o.t==='hemo')){const px=h.x-34,py=h.y-9;if(Math.abs(x-px)<=8&&Math.abs(y-py)<=7)return {port:'hemo',h}}
+ for(const n of S.objs.filter(o=>o.t==='dev'&&o.dk==='nano')){if(n.arm==='up'&&Math.abs(x-(n.x+30))<=8&&Math.abs(y-(n.y-34))<=7)return {port:'nano',n}}
+ return {}}
+function hiddenV(v){if(!v.in)return false;const d=O(v.in.dev);if(!d)return false;if(d.dk==='cent'||d.dk==='mcent')return true;if(d.dk==='freezer')return d.door!=='open';return false}
+function constrain(x,y){/* the tip end cannot pass through glass or closed caps */
+ const ts=tubes();if(S._inside){const i=ts.findIndex(v=>v.id===S._inside);if(i>0)ts.unshift(ts.splice(i,1)[0])}
+ for(const v of ts){if(hiddenV(v))continue;const s=VT[v.vt];const top=v.y-s.H;const R=innerR(v);
+  if(Math.abs(x-v.x)<=s.W/2+2&&y>top-1&&y<v.y+2){const mouth=s.neck?s.mouth:R;
+   if((v.cap==='open'||v.cap==null)&&(Math.abs(x-v.x)<mouth||S._inside===v.id)){S._inside=v.id;const hn=clamp((v.y-2-y)/innerH(v),0,1);const hw=hwN(v.vt,hn)*R-1.2;x=clamp(x,v.x-Math.max(.5,hw),v.x+Math.max(.5,hw));
+    let lo=0;for(let i=0;i<=40;i++){const h=i/40;if(hwN(v.vt,h)*R-1.2>=Math.abs(x-v.x)){lo=h;break}}y=Math.min(y,yOfH(v,lo));return [x,y]}
+   y=Math.min(y,top-(v.cap==='closed'?(s.capT==='screw'?12:s.capT==='stopper'?14:7):0));}}
+ if(S._inside){const v=O(S._inside);if(!v||Math.abs(x-v.x)>VT[v.vt].W/2+2||y<v.y-VT[v.vt].H-2)S._inside=null}
+ for(const h of S.objs.filter(o=>o.t==='hemo')){if(Math.abs(x-h.x)<=60&&y>h.y-9)y=h.y-9}
+ return [x,clamp(y,10,750)]}
+function enterCheck(tool,info,prev){/* tip end just entered a liquid */
+ if(!info.v||!info.sub||tool.t==='hook')return;const v=info.v;if(prev&&prev.v===v&&prev.sub)return;
+ const t=tool.t==='mp'?tool.tip:tool;if(tool.t==='mp'&&!tool.tip){note('err','أدخلت المايكروبايبيت في السائل بدون Tip!','المخروط (Nose cone) تلوث؛ ركّب Tip قبل لمس أي سائل.','notip');tool.sh=true;return}
+ if(!t)return;
+ const L=v.L[info.li];if(L&&L.k==='pel')note('warn','الطرف لامس الراسب في '+vName(v)+'.','ارفع الطرف قليلاً حتى لا تبعثر الراسب.','tpel'+v.id);
+ const others=[...(t.touched||[])].filter(id=>id!==v.id&&O(id)&&O(id).role!=='waste');
+ const SRC=r=>r==='stock'||r==='sample';if(others.length){const bad=SRC(v.role)?true:others.some(id=>id!==t.lastSrc&&!SRC(O(id).role));
+  if(bad){others.forEach(id=>{const u=O(id);u.L.forEach(l=>Object.keys(l.m.c).forEach(k=>v.contam.add(k)))});
+   note('err','تلوث متبادل: نفس '+(tool.t==='mp'?'الـ Tip':'الماصة')+' لامس '+others.map(id=>vName(O(id))).join('، ')+' ثم '+vName(v)+'.','استخدم Tip/ماصة جديدة لكل كاشف ولكل عينة، ولا تُعد أداة مستعملة إلى مخزون.','ct'+v.id)}}
+ (t.touched=t.touched||new Set()).add(v.id);
+ const hasPh=v.L.some(l=>l.m.c.pcia||l.m.c.cia);if(hasPh){ppeCheck('phenol');const hood=S.objs.find(o=>o.t==='hood');if(hood&&!(v.x>hood.x&&v.x<hood.x+hood.w&&v.y<=hood.y+2))note('err','تتعامل مع الفينول/الكلوروفورم خارج خزانة الأبخرة.','انقل الأنبوب والزجاجة إلى داخل خزانة الأبخرة (Fume hood).','hood')}
+ if(v.L.some(l=>l.m.c.blood))ppeCheck('blood')}
+function follow(t,info){/* keep the tip just under a falling surface during one aspiration stroke, but stop above the next layer down */
+ if(info.sub){if(t._follow!==info.v.id){t._follow=info.v.id;const b=cumStart(info.v,info.li);t._fbase=b>0?b+15+b*.08:0}return info}
+ if(info.v&&t._follow===info.v.id&&vtot(info.v)>.5){const v=info.v;const lvl=Math.max(vtot(v)-v2hEps(v),t._fbase||0);if(lvl>=vtot(v))return info;const ys=yOfH(v,v2h(v.vt,lvl));const [nx,ny]=constrain(t.x,Math.max(t.y,ys));t.x=nx;t.y=ny;return tipInfo(nx,ny)}return info}
+const v2hEps=v=>Math.min(vtot(v)*.5,VT[v.vt].cap*.004+.3);
+function segsVol(segs){return segs.reduce((a,s)=>a+s.v,0)}
+function trimAir(segs){let li=-1;segs.forEach((s,i)=>{if(s.k==='liq')li=i});segs.length=li+1}
+function liqTop(segs){let li=-1,c=0,t=0;segs.forEach((s,i)=>{c+=s.v;if(s.k==='liq'){li=i;t=c}});return t}
+function overflow(segs,cap){const t=liqTop(segs);if(t<=cap)return 0;const ex=t-cap;for(let i=segs.length-1;i>=0;i--){if(segs[i].k==='liq'){const r=Math.min(segs[i].v,ex);segs[i].v-=r;if(segs[i].m)msplit(segs[i].m,r);break}}trimAir(segs);return ex}
+function pushSeg(segs,k,v,m){if(v<=1e-6)return;const b=segs[0];if(b&&b.k===k&&k==='air'){b.v+=v;return}if(b&&b.k==='liq'&&k==='liq'){b.v+=v;madd(b.m,m);return}segs.unshift({k,v,m})}
+function popSegs(segs,v){const out={liq:M(),lv:0,air:0};let need=v;while(need>1e-7&&segs.length){const b=segs[0];const t=Math.min(need,b.v);
+  if(b.k==='liq'){madd(out.liq,msplit(b.m,t*mv(b.m)/b.v||0));out.lv+=t}else out.air+=t;b.v-=t;need-=t;if(b.v<=1e-7)segs.shift()}out.air+=need;return out}
+function deliver(tool,m,info,airOut){const vol=mv(m);
+ if(info.port==='hemo'){hemoLoad(info.h,m,airOut);return}
+ if(info.port==='nano'){const n=info.n;n.ped=n.ped?madd(n.ped,m):m;if(n.measured){n.carry=1}n.measured=false;S.dirty=true;return}
+ if(info.v&&info.hn<=1){addToVessel(info.v,m,info);if(airOut>Math.max(1.5,.05*vol)&&info.sub&&(vtot(info.v)-info.vat)>Math.max(40,vtot(info.v)*.35)){info.v.bub=Math.min(3,info.v.bub+1);note('info','نفخت هواءً داخل السائل في '+vName(info.v)+' (فقاعات).','لا تتجاوز التوقف الأول والطرف مغمور؛ أخرج الطرف من السائل قبل التوقف الثاني.','bub'+info.v.id)}
+  if(!info.sub&&!info.wall&&vol>.2&&tool.t==='mp'){const hang=msplit(info.v.L[info.v.L.length-1]?.m||M(),vol*.03);if(mv(hang)>0)tool._hang=hang;note('info','قطرة بقيت معلقة على طرف الـ Tip.','لامس جدار الأنبوب أثناء التفريغ لتنزل آخر قطرة.','hang')}
+  return}
+ if(vol>.1)note('err','فرّغت '+fV(vol)+' في الهواء خارج أي وعاء.','ضع الطرف داخل الوعاء الهدف قبل الضغط.','air'+tool.id)}
+function plungerTo(p,d1,fast){const d0=p.d;if(Math.abs(d1-d0)<1e-6)return;const vs=p.vol,blow=vs*.3;
+ const D=d=>d<=1?d*vs:vs+(d-1)/.5*blow;const dD=D(d1)-D(d0);p.d=d1;S.dirty=true;
+ let info=tipInfo(p.x,p.y);
+ if(!p.tip){if(dD<0&&info.sub){const r=takeFromVessel(info.v,-dD*.6,info.li);p.sh=true;note('err','سحبت سائلاً إلى داخل جسم المايكروبايبيت (بدون Tip)!','الجهاز تلوث ويحتاج تنظيفاً؛ ركّب Tip دائماً.','shaft'+p.id)}return}
+ const t=p.tip;
+ if(dD>0){let p1=(Math.min(d1,1)-Math.min(d0,1))*vs,p2=dD-p1;
+  let liq=M(),air=0;
+  t.lastPressLiq=false;if(p1>0){const o=popSegs(t.segs,p1);const film=msplit(o.liq,mv(o.liq)*.025);t.film=madd(t.film||M(),film);madd(liq,o.liq);air+=o.air}
+  if(p2>0){const fv=mv(t.film||M());if(fv>0){madd(liq,t.film);t.film=M()}const o=popSegs(t.segs,p2);madd(liq,o.liq);air+=o.air}
+  if(p._hang){madd(liq,p._hang);p._hang=null}
+  if(info.v&&info.sub&&t.lastSrc===info.v.id&&mv(liq)>0)p._mixIn=true;
+  if(mv(liq)>.01)t.lastPressLiq=true;deliver(p,liq,info,air);
+ }else{let need=-dD*p.noise*(fast?.975:1)*(t.loose?.9:1);
+  info=follow(p,info);
+  if(info.sub){S._tipV=info.vat;const r=takeFromVessel(info.v,need,info.li);if(mv(r.m)>0){pushSeg(t.segs,'liq',mv(r.m),r.m);t.lastSrc=info.v.id;t.used=true;if(info.v.bub>=2)note('info','سحبت فقاعات مع السائل.','انتظر حتى تختفي الفقاعات أو اطرد الأنبوب سريعاً.','sbub')}
+   if(r.air>.01){pushSeg(t.segs,'air',r.air);note('warn','دخل هواء إلى الطرف: لم يكفِ السائل عند مستوى الطرف.','تأكد من كفاية الحجم واغمر الطرف بشكل كافٍ.','lowv'+info.v.id)}
+   if(p._mixIn&&info.v.id===t.lastSrc){S._mixTip=t.k;mixVessel(info.v,'pip',1);p._mixIn=false}
+   if(fast)note('warn','حرّرت المكبس بسرعة: اضطراب ورذاذ قد يدخل جسم المايكروبايبيت، والحجم أقل من المضبوط.','حرّر المكبس ببطء وبشكل منتظم.','fast'+p.id);
+   if(d0>1.05&&!t.used2){note('err','سحب زائد: كان المكبس عند التوقف الثاني قبل السحب.','للسحب اضغط إلى التوقف الأول فقط ثم اغمر وحرّر.','over'+p.id)}}
+  else{if(need>.05*vs){pushSeg(t.segs,'air',need);if(!info.port&&!t.lastPressLiq&&t.primed!==false)note('warn','سحبت هواءً: الطرف لم يكن مغموراً في السائل.','اغمر الطرف 2–3 مم تحت السطح قبل تحرير المكبس.','aira'+p.id)}}
+  trimAir(t.segs);if(overflow(t.segs,TIPS[t.k].cap*1.1)>.5){p.sh=true;note('err','تجاوز السائل سعة الـ Tip ودخل جسم المايكروبايبيت.','استخدم Tip ومايكروبايبيت أكبر لهذا الحجم.','tipov'+p.id)}}}
+function setVol(p,v,src){const P=PIP[p.model];let nv=Math.round(v/P.fine)*P.fine;nv=+nv.toFixed(P.dec);
+ if(nv>P.max){note('err','حاولت تدوير عداد '+p.model+' فوق حده الأعلى ('+P.max+' µL).','تجاوز المدى يتلف آلية الضبط؛ استخدم مايكروبايبيت أكبر.','vmax'+p.id);nv=P.max}
+ if(nv<P.min){note('warn','الحجم أقل من الحد الأدنى لـ '+p.model+' ('+P.min+' µL) — الدقة غير مضمونة.','استخدم مايكروبايبيت أصغر.','vmin'+p.id);nv=P.min}
+ if(p.tip&&segsVol(p.tip.segs)>.01&&nv!==p.vol)note('warn','غيّرت الحجم والطرف يحتوي سائلاً.','اضبط الحجم قبل السحب.','vliq'+p.id);
+ p.vol=nv;S.dirty=true}
+function attachTip(p,k){if(p.tip)return;const ok=PIP[p.model].tips.includes(k);p.tip={k,segs:[],film:M(),used:false,touched:new Set(),loose:!ok,lastSrc:null};
+ if(p.sh)p.tip.touched.add('_shaft');
+ if(!ok)note('err',TIPS[k].n+' غير متوافق مع '+p.model+': الإحكام ضعيف وسيتسرب الهواء.','اختر علبة الرؤوس المناسبة: '+PIP[p.model].tips.map(x=>TIPS[x].n).join(' أو ')+'.','loose'+p.id);
+ if(!S.ppe.gloves)ppeCheck('reag');S.tipsUsed++;S.dirty=true}
+function ejectTip(p){if(!p.tip)return;const bin=S.objs.find(o=>o.t==='bin');const info=tipInfo(p.x,p.y);const tv=segsVol(p.tip.segs.filter(s=>s.k==='liq'));
+ if(info.v){info.v.tipIn++;note('err','سقط الـ Tip داخل '+vName(info.v)+'.','أخرج الطرف من الأنبوب ووجّهه إلى سلة النفايات قبل الضغط على زر القذف.','tipin');}
+ else if(!(bin&&Math.abs(p.x-bin.x)<34&&p.y>bin.y-70&&p.y<bin.y+4))note('warn','رميت الـ Tip على المنضدة وليس في سلة النفايات.','قرّب الطرف من سلة نفايات الرؤوس ثم اضغط زر القذف.','tipbench');
+ if(tv>.5)note('info','قذفت Tip يحتوي '+fV(tv)+' من السائل.','');
+ p.tip=null;p.d=0;S.dirty=true}
+/* serological pipette & pasteur */
+function spMove(sp,dv,rate){let info=tipInfo(sp.x,sp.y);S.dirty=true;
+ if(dv>0){let need=dv;info=follow(sp,info);if(info.sub){S._tipV=info.vat;const r=takeFromVessel(info.v,need,info.li);if(mv(r.m)>0){pushSeg(sp.segs,'liq',mv(r.m),r.m);sp.used=true;sp.lastSrc=info.v.id}
+   if(r.air>.5)pushSeg(sp.segs,'air',r.air);if(rate>4000&&info.v.L.some(l=>l.m.c.blood))note('warn','سحب سريع للدم يكوّن رغوة وفقاعات.','أدر عجلة المضخة ببطء.','froth')}
+  else pushSeg(sp.segs,'air',need);
+  trimAir(sp.segs);if(overflow(sp.segs,sp.cap*1.1)>.5){sp.sh=true;note('err','وصل السائل إلى فلتر مضخة الماصة.','لا تملأ الماصة المدرجة فوق علامة الصفر.','spov')}}
+ else{const o=popSegs(sp.segs,-dv);if(info.v&&info.v.L.some(l=>(l.m.s.dna||0)>5)&&o.liq.c.etoh&&rate>2500){info.v.flag.fastEt=1;note('warn','أضفت الإيثانول بسرعة؛ يُضاف ببطء على جدار الأنبوب.','أدر العجلة ببطء ليتكوّن سطح فاصل تتجمع عنده الخيوط.','fastet')}
+  if(mv(o.liq)>0||o.air>0)deliver(sp,o.liq,info,o.air)}}
+function ppSqueeze(pp,sq){const d=sq-pp.sq;if(Math.abs(d)<1e-4)return;pp.sq=sq;const vol=Math.abs(d)*900;let info=tipInfo(pp.x,pp.y);if(d<0)info=follow(pp,info);S.dirty=true;
+ if(d>0){const o=popSegs(pp.segs,vol);if(mv(o.liq)>0){if(info.v&&info.sub&&pp.lastSrc===info.v.id)pp._mixIn=true;deliver(pp,o.liq,info,o.air)}
+  else if(info.v&&info.sub&&o.air>5){info.v.bub=Math.min(3,info.v.bub+1)}}
+ else{if(info.sub){S._tipV=info.vat;const r=takeFromVessel(info.v,vol,info.li);if(mv(r.m)>0){pushSeg(pp.segs,'liq',mv(r.m),r.m);pp.used=true;pp.lastSrc=info.v.id;if(pp._mixIn){mixVessel(info.v,'pasteur',1);info.v.ppmix=(info.v.ppmix||0)+1;pp._mixIn=false}}if(r.air>0)pushSeg(pp.segs,'air',r.air)}
+  else pushSeg(pp.segs,'air',vol);trimAir(pp.segs);if(overflow(pp.segs,1100)>.5){note('warn','دخل السائل إلى انتفاخ ماصة باستور.','لا تحرر الانتفاخ بالكامل وهي مغمورة بعمق.','ppov')}}}
+function hookMove(h){const info=tipInfo(h.x,h.y);if(!info.v||!info.sub)return;const v=info.v;
+ if(v.str&&!h.load){h.load=v.str;v.str=null;note('ok','لففت خيوط الـ DNA على الخطاف الزجاجي.','انقلها إلى أنبوب يحتوي TE.','hk');S.dirty=true}
+ else if(h.load&&!v.str&&!v.L.some(l=>((l.m.c.etoh||0)+(l.m.c.iso||0))/mv(l.m)>.3)){const lq=v.L[v.L.length-1];if(lq){madd(lq.m,h.load);h.load=null;rec(v,'add',{c:{},vol:0,dna:1});note('ok','وُضعت خيوط الـ DNA في '+vName(v)+'.','حضّن عند 65 °C ليلة كاملة لإذابتها.','hk2');S.dirty=true}}}
+/* hemocytometer */
+function hemoLoad(h,m,air){const ch=h.ch||(h.ch={m:M(),v:0,bub:false,over:false,noCover:!h.cover,at:now(),unclean:!h.clean});const vol=mv(m);madd(ch.m,m);ch.v+=vol;ch.at=now();
+ if(!h.cover){ch.noCover=true;note('err','حمّلت العينة بدون غطاء الشريحة: عمق الحجرة غير محدد.','ضع الغطاء الخاص فوق الشبكة أولاً ثم حمّل من فتحة V.','nocov')}
+ if(ch.v>11.5&&!ch.over){ch.over=true;note('err','ملء زائد للحجرة: سال المعلق إلى الخندق ورفع الغطاء.','حمّل حتى يصل المعلق لحافة المنصة فقط (≈10 µL).','hov')}
+ if(air>.3&&!ch.bub){ch.bub=true;note('err','دخلت فقاعات هواء إلى الحجرة.','لا تصل للتوقف الثاني عند التحميل؛ أعد التحميل بعد تنظيف الشريحة.','hbub')}
+ S.cellsKey=null;S.dirty=true}
+
+/* ================= devices ================= */
+const DEVN={cent:'جهاز طرد مركزي (أنابيب 15 mL)',mcent:'جهاز طرد مركزي دقيق',vortex:'خلاط Vortex',heat:'حاضنة جافة (Heat block)',scope:'مجهر ضوئي',nano:'NanoDrop (مطياف)',freezer:'مجمد −20 °C',rotary:'خلاط دوّار (Rotary mixer)'};
+function D(id,dk,x,y,o={}){const base={cent:{w:220,h:150,n:4,rpm:3000,min:10,max:5000,acc:['f15','edta']},mcent:{w:150,h:92,n:6,rpm:12000,min:5,max:15000,acc:['micro','micro2']},
+ vortex:{w:92,h:112,n:1,acc:['micro','micro2','f15','edta']},heat:{w:168,h:74,n:4,acc:['micro','micro2']},scope:{w:150,h:268},nano:{w:110,h:92},freezer:{w:124,h:172,n:4,acc:['micro','micro2','f15','edta']},rotary:{w:140,h:84,n:2,acc:['micro','micro2']}}[dk];
+ return add({id,t:'dev',dk,x,y,...base,lid:'closed',slots:Array(base.n||0).fill(null),run:false,rem:0,mode:'off',spd:8,set:25,temp:23,door:'closed',on:false,arm:'down',ped:null,blank:null,read:null,...o})}
+function slotPos(d,i){if(d.dk==='cent'){const cx=d.x+d.w/2,cy=d.y-d.h+30;const a=i*Math.PI/2;return [cx+Math.cos(a)*62,cy+Math.sin(a)*16]}
+ if(d.dk==='mcent'){const cx=d.x+d.w/2,cy=d.y-d.h+24;const a=i*Math.PI/3;return [cx+Math.cos(a)*44,cy+Math.sin(a)*11]}
+ if(d.dk==='vortex')return [d.x+d.w/2,d.y-d.h+8];
+ if(d.dk==='heat')return [d.x+28+i*37,d.y-d.h+30];
+ if(d.dk==='freezer')return [d.x+28+i*24,d.y-26];
+ if(d.dk==='rotary')return [d.x+46+i*48,d.y-36];return [d.x,d.y]}
+function devStart(d){if(d.dk==='cent'||d.dk==='mcent'){if(d.run){d.run=false;note('info','أوقفت الجهاز قبل انتهاء الوقت.','');return}
+  if(d.lid!=='closed'){d.msg='LID';S.dirty=true;return}
+  const tv=d.slots.map(id=>id?vtot(O(id))+(O(id).vt==='f15'?6000:O(id).vt==='edta'?5000:900):0);const half=d.n/2;let imb=false;
+  for(let i=0;i<half;i++){const a=tv[i],b=tv[i+half];if((a>0)!==(b>0)||Math.abs(a-b)>Math.max(a,b)*.06)imb=true}
+  if(!d.slots.some(Boolean)){d.msg='EMPTY';S.dirty=true;return}
+  d.run=true;d.rem=d.min;d.imb=imb;d.msg='';
+  d.slots.forEach(id=>{if(!id)return;const v=O(id);if(v.cap==='open'){v.L.forEach(l=>msplit(l.m,mv(l.m)*.05));note('err','أنبوب مفتوح داخل جهاز الطرد: '+vName(v)+' — تسرّب ورذاذ.','أغلق الأنابيب قبل الطرد المركزي.','cfopen')}});
+  if(imb)note('err','الدوّار غير متزن: اهتزاز شديد وضوضاء — خطر على الجهاز والعينات، والفصل سيكون أضعف.','ضع مقابل كل أنبوب أنبوباً بنفس الحجم (أنبوب موازنة) في الموضع المقابل.','imb'+d.id);
+  if(d.dk==='cent'&&d.rpm>4000&&d.slots.some(id=>id&&O(id).vt==='edta'))note('warn','سرعة عالية لأنبوب الدم.','استخدم 2500–3000 rpm.','hrpm');
+  S.dirty=true;return}
+ if(d.dk==='vortex'){d.mode=d.mode==='off'?'touch':d.mode==='touch'?'on':'off';S.dirty=true;return}
+ if(d.dk==='rotary'){d.on=!d.on;S.dirty=true;return}}
+function devFinish(d){d.run=false;d.slots.forEach(id=>{if(id)separate(O(id),d.rpm,d.min,d.dk,d.imb)});d.msg='END';note('info',DEVN[d.dk]+': انتهى الطرد ('+d.rpm+' rpm، '+d.min+' دقيقة).','افتح الغطاء وأخرج الأنابيب بهدوء دون رجّها.','cfend'+d.id)}
+function nanoArm(n){if(n.arm==='up'){n.arm='down';const m=n.ped;if(!m||mv(m)<.05){n.read={err:'لا توجد عينة'};S.dirty=true;return}
+  const vol=mv(m);if(vol<.8){n.read={err:'عمود السائل انقطع — حجم أقل من 1 µL'};note('warn','حجم العينة على قاعدة NanoDrop غير كافٍ.','ضع 1–2 µL.','nlow');S.dirty=true;return}
+  if(n.carry)note('warn','لم تمسح قاعدة القياس بين العينتين: تلوث من العينة السابقة.','امسح القاعدتين العلوية والسفلية بمنديل خالٍ من الوبر.','ncar');
+  const ab=absorb(m);
+  if(!n.blank){n.blank=ab;n.read={blank:true};if(ab.a260>.05)note('err','عملت Blank بعينة تحتوي DNA؛ كل القراءات التالية ستكون خاطئة.','اعمل Blank بنفس المذيب (TE) أولاً.','nbl');else note('ok','تم ضبط الصفر (Blank).','');n.measured=true;S.dirty=true;return}
+  const a260=ab.a260-n.blank.a260,a280=ab.a280-n.blank.a280,a230=ab.a230-n.blank.a230;
+  const r={conc:a260*50,r280:a280>0.0005?a260/a280:0,r230:a230>0.0005?a260/a230:0};n.read=r;n.measured=true;S.nano.push({...r,at:clockStr()});
+  note('info','NanoDrop: '+fx(r.conc,1)+' ng/µL — A260/280 = '+fx(r.r280,2)+' — A260/230 = '+fx(r.r230,2)+'.','','nr'+S.nano.length);S.nbDirty=true;S.dirty=true}
+ else n.arm='up';S.dirty=true}
+function absorb(m){const v=Math.max(mv(m),1e-6);const dna=(m.s.dna||0)/v*1000,dp=(m.s.dnaP||0)/v*1000,pr=((m.s.prot||0)+(m.s.protD||0))/v*1000,hm=(m.s.heme||0)/v*1000,ph=((m.s.phen||0)+(m.c.pcia||0)*.5)/v,alc=((m.c.iso||0)+(m.c.etoh||0))/v,sds=(m.c.sds||0)/v,salt=(m.c.nacl||0)/v,deb=(m.s.deb||0);
+ const d=dna+dp*(.2+Math.random()*.6);
+ const a260=d*.02+pr*.00057+hm*.0009+ph*9+alc*.03+deb*.02,a280=d*.0105+pr*.001+hm*.0008+ph*10.5+deb*.02,a230=d*.0095+pr*.003+hm*.0016+ph*12+alc*.5+sds*30+salt*8+deb*.02;return {a260,a280,a230}}
+
+/* ================= experiments ================= */
+function ppeObjs(){[['coat',70],['gloves',150],['goggles',224]].forEach(([k,x])=>add({id:'ppe_'+k,t:'ppe',k,x,y:122}));add({id:'clock',t:'clock',x:1196,y:74});add({id:'lens',t:'lens',x:1060,y:210,z:3.5,r:78})}
+function stand(x){add({id:'stand',t:'stand',x,y:YF});['P10','P20','P200','P1000'].forEach((m,i)=>MPo(m,m,x-42+i*28,600))}
+function tipBoxes(x,y){['w','y','b'].forEach((k,i)=>add({id:'tb_'+k,t:'tipbox',k,x:x+i*66,y}));}
+const RBC0=1.85e6+Math.random()*.6e6;
+const EXPS=[
+{id:'rbc',tab:'عدّ كرات الدم الحمراء',title:'تطبيق الـ Hemocytometer في عدّ كرات الدم الحمراء (Section 2)',
+ obj:'افصل مكونات الدم بالطرد المركزي، ثم خفّف 10 µL من دم EDTA في 2 mL محلول ملحي (معامل تخفيف 200)، حمّل حجرة العد، وعدّ الكريات في المربعات الخمسة.',
+ build(){ppeObjs();stand(1214);tipBoxes(830,YB);add({id:'bin',t:'bin',x:1062,y:YB});
+  D('cent','cent',30,YB);D('mcent','mcent',270,YB);D('vortex','vortex',440,YB);D('scope','scope',560,YB);
+  add({id:'rk1',t:'rack',kind:'big',x:40,y:YF,n:4,sp:46});add({id:'rk2',t:'rack',kind:'micro',x:250,y:YF,n:4,sp:34});
+  const bl=(n1,n2)=>[LQ({blood:2400},{rbc:2400*.42*1.25,cells:2400*RBC0*1.25,wbc:2400*.035},''),LQ({blood:1600},{rbc:1600*.42*.62,cells:1600*RBC0*.62,wbc:1600*.035},'')];
+  V('EDS','edta',63,YF,{name:'أنبوب EDTA — للفصل بالطرد',sh:'فصل',role:'sample',L:bl()});
+  V('EDC','edta',109,YF,{name:'أنبوب EDTA — للعد',sh:'عد',role:'sample',L:bl()});
+  V('BAL','edta',155,YF,{name:'أنبوب موازنة (ماء 4 mL)',sh:'موازنة',role:'bal',L:[LQ({water:4000})]});
+  V('SAL','micro2',265,YF,{name:'أنبوب 2 mL به محلول ملحي 0.9%',sh:'ملحي',role:'dest',L:[LQ({saline:2000})]});
+  V('E1','micro',299,YF,{name:'أنبوب ميكرو فارغ',sh:'1'});
+  add({id:'hemo',t:'hemo',x:520,y:YF-6,clean:false,wetAt:-99,cover:null,ch:null,stage:false});
+  add({id:'cover',t:'cover',x:640,y:YF-10,on:null,clean:false,wetAt:-99});
+  add({id:'tbox',t:'tbox',x:720,y:YF});add({id:'tissue',t:'tissue',x:720,y:YF-40,wet:false,used:0});
+  add({id:'spray',t:'spray',x:800,y:YF});
+  add({id:'pph',t:'holder',x:880,y:YF});add({id:'PP1',t:'pp',x:874,y:YF-30,segs:[],sq:0,touched:new Set(),used:false});
+ },
+ steps:[
+  {t:'ارتدِ معطف المختبر والقفازات',h:'اضغط على المعطف والقفازات المعلقة على الحائط.',ok:()=>S.ppe.coat&&S.ppe.gloves},
+  {t:'افصل مكونات الدم: أنبوب «فصل» مقابل أنبوب الموازنة في جهاز الطرد، ~3000 rpm لمدة 10 دقائق',h:'افتح الغطاء بالضغط عليه، اسحب الأنبوبين إلى موضعين متقابلين، أغلق، اضبط القرصين واضغط START. لاحظ البلازما (~55%) والطبقة البيضاء (~1%) والكريات الحمراء (~45%).',ok:()=>O('EDS').L.some(l=>l.n==='كريات حمراء')},
+  {t:'اقلب أنبوب «عد» برفق 8–10 مرات لمجانسة الدم',h:'تأكد أن السدادة مغلقة ثم انقر نقراً مزدوجاً على الأنبوب لقلبه مرة.',ok:()=>O('EDC').inv>=5},
+  {t:'انقل 10 µL من دم أنبوب «عد» إلى أنبوب المحلول الملحي (2 mL) — معامل التخفيف 200',h:'اسحب P20 أو P10، ركّبه على علبة الرؤوس، اضبط العداد على 10 (اسحب على العداد أو انقر عليه)، افتح السدادة، اضغط المكبس للتوقف الأول خارج الدم، اغمر واسحب المكبس لأعلى ببطء.',ok:()=>Math.abs(compIn(O('SAL'),'blood')-10)<=1.2},
+  {t:'امزج المعلق برفق بماصة باستور (شفط وتفريغ عدة مرات)',h:'أدخل ماصة باستور في الأنبوب، اضغط مطولاً على الانتفاخ المطاطي ثم اتركه — كرر 3 مرات وهي مغمورة.',ok:()=>(O('SAL').ppmix||0)>=3||((O('SAL').pmix||0)>=3)},
+  {t:'نظّف الشريحة والغطاء بإيثانول 70% ومنديل خالٍ من الوبر، واتركهما يجفان',h:'اسحب المنديل إلى بخاخ الإيثانول لترطيبه، ثم امسح به الشريحة والغطاء.',ok:()=>O('hemo').clean&&O('cover').clean},
+  {t:'ضع الغطاء الخاص فوق شبكة العد',h:'اسحب الغطاء وأفلته فوق الشريحة.',ok:()=>!!O('hemo').cover},
+  {t:'حمّل ~10 µL من المعلق المخفف بـ Tip أصفر عند فتحة V',h:'P20 + Tip أصفر؛ ضع الطرف عند حافة الغطاء (الفتحة V) وفرّغ ببطء حتى التوقف الأول فقط.',ok:()=>O('hemo').ch&&O('hemo').ch.v>0},
+  {t:'ضع الشريحة على منصة المجهر واتركها 1–2 دقيقة لترسيب الخلايا',h:'اسحب الشريحة إلى منصة المجهر.',ok:()=>{const h=O('hemo');return h.stage&&h.ch&&now()-h.ch.at>=1}},
+  {t:'عدّ الكريات في المربعات الخمسة (4 أركان + المركز) بقاعدة L',h:'انقر على العدسة العينية للمجهر، اضبط البؤرة، استخدم 40X، اسحب الصورة للتنقل، وانقر على كل كرية لعدّها. عُدّ الملامسة للحد السفلي والأيسر فقط.',ok:()=>countSq().every(c=>c.user>0)},
+  {t:'احسب عدد الكريات الحمراء/µL وسجّله في الدفتر',h:'العدد/µL = مجموع الخلايا في المربعات الخمسة × معامل التخفيف ÷ الحجم المعدود (5 × 0.04 mm² × 0.1 mm = 0.02 µL).',ok:()=>S.calc!=null}]},
+{id:'gdna',tab:'عزل DNA من الدم',title:'عزل DNA الجينومي من الدم الكامل (Section 4)',
+ obj:'حلّل كرات الدم الحمراء بـ TKM1 + NP-40، اغسل الراسب النووي، حلّل النوى بـ TKM2 + SDS عند 50 °C، رسّب البروتين بـ NaCl، ثم رسّب الـ DNA بالإيثانول واحفظه في TE.',
+ build(){ppeObjs();stand(1225);
+  D('cent','cent',24,YB);D('mcent','mcent',262,YB);D('vortex','vortex',428,YB);D('heat','heat',536,YB,{set:50});D('freezer','freezer',722,YB);D('nano','nano',864,YB);
+  tipBoxes(990,YB);add({id:'bin',t:'bin',x:1135,y:YF});
+  add({id:'rk1',t:'rack',kind:'big',x:16,y:YF,n:5,sp:42});
+  V('BLD','edta',38,YF,{name:'دم كامل في أنبوب EDTA (6 mL)',sh:'دم',role:'stock',L:[LQ({blood:6000},{rbc:6000*.42,wbc:6000*.035,prot:6000*.58*70},'')]});
+  ['F1','F2','F3','F4'].forEach((id,i)=>V(id,'f15',80+i*42,YF,{name:'أنبوب مخروطي 15 mL',sh:id,role:'dest'}));
+  const B=[['TKM1','TKM1',{tkm1:90000}],['NP','Nonidet P-40 10%',{np40:40000}],['TKM2','TKM2',{tkm2:90000}],['SDS','SDS 10%',{sds:40000}],['NACL','NaCl 5 M',{nacl:80000}],['ETOH','إيثانول 100%',{etoh:90000}],['TE','TE buffer',{te:80000}],['WAT','ماء مقطر',{water:90000}]];
+  B.forEach(([id,n,c],i)=>V(id,'bottle',262+i*60,YF,{name:n,sh:'',role:'stock',lab:n,cap:'closed',L:[LQ(c)]}));
+  add({id:'rk2',t:'rack',kind:'micro',x:718,y:YF,n:5,sp:30});add({id:'tbox',t:'tbox',x:914,y:YF});add({id:'tissue',t:'tissue',x:914,y:YF-40,wet:false,used:0});['M1','M2','M3','M4','M5'].forEach((id,i)=>V(id,'micro',733+i*30,YF,{name:'أنبوب ميكرو 1.5 mL',sh:id.slice(1),role:'dest'}));
+  add({id:'sph',t:'spholder',x:958,y:YF});add({id:'SP',t:'sp',x:958,y:YF-12,segs:[],cap:10000,touched:new Set(),used:false});
+  add({id:'pph',t:'holder',x:994,y:YF});add({id:'PP1',t:'pp',x:988,y:YF-30,segs:[],sq:0,touched:new Set(),used:false});add({id:'HK',t:'hook',x:1002,y:YF-26,load:null});
+  V('WST','beaker',1062,YF,{name:'كأس النفايات السائلة',sh:'',role:'waste',cap:null});
+ },
+ steps:[
+  {t:'ارتدِ المعطف والقفازات والنظارة',h:'اضغط على أدوات الوقاية المعلقة على الحائط.',ok:()=>S.ppe.coat&&S.ppe.gloves&&S.ppe.goggles},
+  {t:'انقل 5 mL دم من أنبوب EDTA إلى أنبوب 15 mL',h:'اسحب الماصة المدرجة 10 mL، أدخل طرفها في الدم، أدر عجلة المضخة لأعلى حتى 5 mL ثم فرّغ في الأنبوب 15 mL (افتح الأغطية بالنقر عليها).',ok:()=>!!f15With(v=>Math.abs(compIn(v,'blood')-5000)<=250)},
+  {t:'أضف 5 mL من TKM1',h:'استبدل الماصة المدرجة بأخرى جديدة (ألقِ المستعملة في سلة النفايات).',ok:()=>!!f15With(v=>Math.abs(compIn(v,'blood')-5000)<=250&&Math.abs(compIn(v,'tkm1')-5000)<=300)},
+  {t:'أضف 1.25 mL من NP-40 10% ثم اقلب الأنبوب برفق',h:'أغلق الغطاء ثم انقر نقراً مزدوجاً عدة مرات للقلب.',ok:()=>!!f15With(v=>Math.abs(compIn(v,'np40')-1250)<=90&&v.inv>=3)},
+  {t:'اطرد مركزياً 10 دقائق عند 2500–3000 rpm مع أنبوب موازنة',h:'حضّر أنبوب موازنة بالماء بنفس الحجم (11.25 mL) وضعه مقابلاً.',ok:()=>!!f15With(v=>v.L.some(l=>l.k==='pel'&&(l.m.s.nuc||0)>20))},
+  {t:'تخلّص من الطافي ببطء واحتفظ بالراسب',h:'اسحب الطافي بالماصة المدرجة إلى كأس النفايات دون لمس الراسب.',ok:()=>!!f15With(v=>pelWith(v,'nuc')&&liqAbovePel(v)<400)},
+  {t:'اغسل: أضف 5 mL TKM1، أعد التعليق، اطرد مرة أخرى وتخلص من الطافي (كرر إن بقي الراسب أحمر)',h:'لون الراسب يُرى بالعدسة المكبرة.',ok:()=>!!f15With(v=>v.ev.filter(e=>e.e==='spin').length>=2&&pelWith(v,'nuc')&&liqAbovePel(v)<400)},
+  {t:'أعد تعليق الراسب في 0.8 mL TKM2 وانقل المعلق إلى أنبوب ميكرو',h:'P1000 على 800 µL؛ امزج بالشفط والتفريغ ثم انقل.',ok:()=>!!microWith(v=>compIn(v,'tkm2')>=650&&(solIn(v,'nuc')+solIn(v,'dna'))>20)},
+  {t:'أضف 50 µL SDS 10% وامزج جيداً بالماصة',h:'P200 على 50 µL؛ ثم امزج بالشفط والتفريغ (مكبس لأسفل ولأعلى والطرف مغمور).',ok:()=>!!microWith(v=>Math.abs(compIn(v,'sds')-50)<=6&&(v.pmix||0)>=2)},
+  {t:'حضّن 30 دقيقة عند 50 °C',h:'ضع الأنبوب في الحاضنة الجافة واضبطها على 50 °C. اضغط على ساعة الحائط لتسريع الوقت.',ok:()=>!!microWith(v=>(v.tIn.t50||0)>=30)},
+  {t:'أضف 400 µL NaCl 5 M، امزج، واطرد 12,000 rpm لمدة 5 دقائق',h:'وازن الأنبوب في الطرد الدقيق بأنبوب ماء بنفس الحجم.',ok:()=>!!microWith(v=>Math.abs(compIn(v,'nacl')-400)<=40&&v.L.some(l=>l.n==='راسب بروتيني'))},
+  {t:'انقل الطافي الرائق إلى أنبوب 15 mL نظيف دون لمس راسب البروتين',h:'P1000؛ أبقِ الطرف في الجزء العلوي.',ok:()=>!!f15With(v=>solIn(v,'dna')+solIn(v,'dnaP')>30&&compIn(v,'nacl')>200&&compIn(v,'tkm2')>200&&!v.L.some(l=>l.k==='pel'&&(l.m.s.protP||0)>20))},
+  {t:'أضف ببطء 2.4 mL إيثانول 100% واقلب برفق عدة مرات',h:'أدر عجلة المضخة ببطء والطرف على جدار الأنبوب، ثم أغلق واقلب.',ok:()=>!!f15With(v=>Math.abs(compIn(v,'etoh')-2400)<=150&&compIn(v,'nacl')>200&&v.inv>=3)},
+  {t:'التقط خيوط DNA بالخطاف وضعها في 0.5 mL TE — أو جمّد، اطرد، جفف، وأعد التعليق في 100 µL TE',h:'جهّز أنبوب ميكرو به 500 µL TE ثم حرّك الخطاف داخل الخيوط وانقله إليه.',ok:()=>!!microWith(v=>compIn(v,'te')>=90&&(solIn(v,'dna')+solIn(v,'dnaP'))>10)},
+  {t:'حضّن ليلة كاملة عند 65 °C ثم احفظ العينة',h:'اضبط الحاضنة على 65 °C وسرّع ساعة الحائط (×3600).',ok:()=>!!microWith(v=>compIn(v,'te')>=90&&(solIn(v,'dna')+solIn(v,'dnaP'))>10&&(v.tIn.t65||0)>=600)}]},
+{id:'pci',tab:'تنقية بالفينول-كلوروفورم',title:'تنقية الـ DNA بالفينول-كلوروفورم-أيزوأميل (Section 5)',
+ obj:'أزل البروتينات والدهون بـ PCIA، ثم اغسل بـ CIA لإزالة بقايا الفينول، ورسّب الـ DNA بالأيزوبروبانول، جففه وأذبه في TE.',
+ build(){ppeObjs();stand(1214);
+  add({id:'hood',t:'hood',x:16,y:YB,w:500,h:300});
+  V('PCIA','amber',70,YB-4,{name:'PCIA — فينول مشبع (الطبقة السفلية فقط)',lab:'PCIA',role:'stock',L:[{k:'org',m:M({pcia:60000}),n:'فينول:كلوروفورم (سفلي)'},LQ({buf:18000},{phen:18000*.07},'محلول Tris (علوي)')]});
+  V('CIA','bottle',142,YB-4,{name:'CIA (كلوروفورم:أيزوأميل 24:1)',lab:'CIA',role:'stock',L:[{k:'org',m:M({cia:80000}),n:''}]});
+  add({id:'rk3',t:'rack',kind:'micro',x:208,y:YB-4,n:5,sp:30});['H1','H2','H3','H4','H5'].forEach((id,i)=>V(id,'micro',223+i*30,YB-4,{name:'أنبوب ميكرو 1.5 mL',sh:id,role:'dest'}));
+  V('OWST','beaker',430,YB-4,{name:'نفايات عضوية (داخل الخزانة)',role:'waste',cap:null});
+  D('mcent','mcent',536,YB);D('vortex','vortex',702,YB);D('rotary','rotary',812,YB);D('nano','nano',968,YB);
+  add({id:'rk1',t:'rack',kind:'micro',x:20,y:YF,n:5,sp:30});
+  V('DNA','micro',35,YF,{name:'محلول DNA خام (150 µL)',sh:'DNA',role:'sample',L:[LQ({dnas:150},{dna:60,prot:55,lip:20,deb:1},'')]});
+  ['A1','A2','A3','A4'].forEach((id,i)=>V(id,'micro',65+i*30,YF,{name:'أنبوب ميكرو 1.5 mL',sh:id,role:'dest'}));
+  [['WAT','ماء مقطر ddH₂O',{water:90000}],['ISO','أيزوبروبانول',{iso:90000}],['TE','TE buffer',{te:80000}]].forEach(([id,n,c],i)=>V(id,'bottle',200+i*62,YF,{name:n,lab:n,role:'stock',L:[LQ(c)]}));
+  V('WST','beaker',400,YF,{name:'نفايات مائية',role:'waste',cap:null});
+  tipBoxes(480,YF);add({id:'bin',t:'bin',x:706,y:YF});
+  add({id:'tbox',t:'tbox',x:790,y:YF});add({id:'tissue',t:'tissue',x:790,y:YF-40,wet:false,used:0});
+ },
+ steps:[
+  {t:'ارتدِ المعطف والقفازات والنظارة، واعمل داخل خزانة الأبخرة',h:'الفينول يسبب حروقاً شديدة ويُمتص عبر الجلد.',ok:()=>S.ppe.coat&&S.ppe.gloves&&S.ppe.goggles},
+  {t:'مدّد محلول الـ DNA بماء مقطر إلى 600 µL (150 µL DNA + 450 µL ddH₂O)',h:'سنسترجع لاحقاً 500 µL من الطور المائي مع ترك 100 µL، لذلك نحتاج 600 µL على الأقل.',ok:()=>!!microAny(v=>compIn(v,'dnas')>=100&&Math.abs(vliq(v)-600)<=40)},
+  {t:'اطرد 5 دقائق عند 14,000 rpm وانقل السائل إلى أنبوب جديد',h:'وازن بأنبوب ماء بنفس الحجم.',ok:()=>!!microAny(v=>v.id!=='DNA'&&compIn(v,'dnas')>=80&&vliq(v)>=520&&!O('DNA').ev.every(e=>e.e!=='spin'))},
+  {t:'أضف حجماً مساوياً من PCIA — من الطبقة السفلية فقط',h:'أدخل طرف P1000 حتى الطبقة السفلية في الزجاجة الكهرمانية قبل السحب.',ok:()=>!!microAny(v=>compIn(v,'pcia')>=480&&Math.abs(compIn(v,'pcia')-aqV(v))<=aqV(v)*.12)},
+  {t:'Vortex بقوة لمدة 5 دقائق',h:'ضع الأنبوب على الـ Vortex، حرّك المفتاح إلى ON، وسرّع الساعة.',ok:()=>!!microAny(v=>compIn(v,'pcia')>=400&&(v.vortPh||0)>=270)},
+  {t:'اطرد 14,000 rpm لمدة 5 دقائق — تظهر ثلاث طبقات',h:'سفلي عضوي، طبقة بينية بيضاء (بروتين)، علوي مائي (DNA).',ok:()=>!!microAny(v=>v.pciaAt!=null&&v.ev.some(e=>e.e==='spin'&&e.at>=v.pciaAt)&&v.L.some(l=>l.k==='org'&&l.m.c.pcia)&&v.L.some(l=>l.k==='liq'))},
+  {t:'انقل 500 µL من الطور المائي العلوي إلى أنبوب جديد واترك 100 µL',h:'لا تكن طماعاً: الطبقة البينية تلوّث العينة.',ok:()=>!!microAny(v=>!compIn(v,'cia')&&!compIn(v,'iso')&&Math.abs(compIn(v,'dnas')+compIn(v,'water')-500)<=40&&compIn(v,'pcia')<60)},
+  {t:'أضف 500 µL CIA، Vortex، واطرد 2 دقيقة 14,000 rpm',h:'غسيل الكلوروفورم يزيل بقايا الفينول من الطور المائي.',ok:()=>!!microAny(v=>compIn(v,'cia')>=420&&v.ev.some(e=>e.e==='spin'&&e.at>(v.ciaAt||0))&&v.L.some(l=>l.k==='org'))},
+  {t:'انقل 450 µL من الطور العلوي إلى أنبوب جديد',h:'P1000 على 450 µL.',ok:()=>!!microAny(v=>!compIn(v,'cia')&&!compIn(v,'pcia')&&Math.abs(aqV(v)-450)<=40&&solIn(v,'dna')+solIn(v,'dnaP')>5&&v.ev.length>0)},
+  {t:'أضف 500 µL أيزوبروبانول واتركه 5 دقائق في حرارة الغرفة',h:'اقلب الأنبوب برفق ثم انتظر.',ok:()=>!!microAny(v=>Math.abs(compIn(v,'iso')-500)<=50&&now()-(v.isoAt||1e9)>=5)},
+  {t:'اطرد 5 دقائق لترسيب الـ DNA',h:'يتكون راسب صغير شفاف في القاع.',ok:()=>!!microAny(v=>pelWith(v,'dnaP'))},
+  {t:'اسحب الأيزوبروبانول، أعد الطرد سريعاً، واسحب البقايا',h:'أبقِ الطرف بعيداً عن الراسب في جانب الأنبوب.',ok:()=>!!microAny(v=>pelWith(v,'dnaP')&&v.ev.filter(e=>e.e==='spin'&&e.at>=(v.isoAt||1e9)).length>=2&&liqAbovePel(v)<=12)},
+  {t:'جفف الراسب في الهواء 20–60 دقيقة (الغطاء مفتوح)',h:'اترك الأنبوب مفتوحاً على الحامل وسرّع الساعة.',ok:()=>!!microAny(v=>pelWith(v,'dnaP')&&v.dry>=20)},
+  {t:'أذب الراسب في 200 µL TE على الخلاط الدوّار طوال الليل',h:'أغلق الأنبوب وضعه على الخلاط الدوّار وشغّله.',ok:()=>!!microAny(v=>Math.abs(compIn(v,'te')-200)<=25&&v.rot>=600)}]}];
+/* query helpers */
+const compIn=(v,k)=>v.L.reduce((a,l)=>a+(l.m.c[k]||0),0);
+const solIn=(v,k)=>v.L.reduce((a,l)=>a+(l.m.s[k]||0),0)+(v.str?(v.str.s[k]||0):0);
+const pelWith=(v,k)=>v.L.some(l=>l.k==='pel'&&(l.m.s[k]||0)>(k==='dnaP'?1:5));
+const liqAbovePel=v=>v.L.filter(l=>l.k!=='pel').reduce((a,l)=>a+mv(l.m),0);
+const vliq=v=>v.L.filter(l=>l.k!=='pel').reduce((a,l)=>a+mv(l.m),0);
+const aqV=v=>v.L.reduce((a,l)=>a+mv(l.m)-orgV(l.m)-(l.m.c.pel||0),0);
+const f15With=fn=>tubes().find(v=>v.vt==='f15'&&fn(v));
+const microWith=fn=>tubes().find(v=>(v.vt==='micro'||v.vt==='micro2')&&fn(v));
+const microAny=microWith;
+
+/* ================= counting (microscope) ================= */
+const CSQ=[[0,0],[4,0],[0,4],[4,4],[2,2]],CSQN=['أعلى يسار','أعلى يمين','أسفل يسار','أسفل يمين','المركز'];
+function chamberConc(){const h=O('hemo');if(!h||!h.ch||h.ch.v<=0)return 0;const m=h.ch.m;let c=(m.s.cells||0)/Math.max(mv(m),1e-6);if(h.ch.over)c*=1.12;if(h.ch.noCover)c*=1.4;return c}
+function genCells(){const h=O('hemo');const key=h&&h.ch?[h.ch.v,h.ch.bub,h.ch.over,h.ch.noCover,fx(chamberConc(),0)].join():'none';if(S.cellsKey===key)return;S.cellsKey=key;S.marks=new Set();
+ const conc=chamberConc();const cells=[];const area=1800*1800;const n=Math.round(conc*1e-9*area*100);/* cells per µm² = conc(/µL)*0.1mm depth /1e6 */
+ let seed=12345+Math.round(conc)%1000;const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff};
+ const bub=h&&h.ch&&h.ch.bub?{x:300+rnd()*400,y:250+rnd()*450,r:120+rnd()*60}:null;S.bub=bub;
+ for(let i=0;i<n;i++){const x=-400+rnd()*1800,y=-400+rnd()*1800;if(bub&&Math.hypot(x-bub.x,y-bub.y)<bub.r)continue;cells.push({x,y,r:3.6+rnd()*.5,z:rnd()<.26?1:0})}
+ S.cells=cells}
+function sqOf(c,[i,j]){const x0=i*200,x1=x0+200,y0=j*200,y1=y0+200;const ov=c.x+c.r>x0&&c.x-c.r<x1&&c.y+c.r>y0&&c.y-c.r<y1;if(!ov)return null;
+ const top=c.y-c.r<y0,right=c.x+c.r>x1;return {count:!top&&!right}}
+function countSq(){if(!S.cells)return CSQ.map(()=>({user:0,truth:0,wrong:0,miss:0}));return CSQ.map(q=>{let user=0,truth=0,wrong=0,miss=0;
+ S.cells.forEach((c,i)=>{const r=sqOf(c,q);if(!r)return;const mk=S.marks.has(i);if(r.count)truth++;if(mk){user++;if(!r.count)wrong++}else if(r.count)miss++});return {user,truth,wrong,miss}})}
+
+/* ================= tick ================= */
+let lastReal=performance.now(),lastAct=performance.now();
+function waiting(){return S.objs.some(o=>o.t==='dev'&&(o.run||(o.dk==='heat'&&o.slots.some(Boolean))||(o.dk==='rotary'&&o.on&&o.slots.some(Boolean))||(o.dk==='freezer'&&o.slots.some(Boolean))||(o.dk==='vortex'&&o.mode==='on'&&o.slots[0])))||tubes().some(v=>v.cap==='open'&&v.L.some(l=>l.k==='pel')&&vliq(v)<20)}
+function speed(){if(S.spd>0)return SPEEDS[S.spd].v;const idle=performance.now()-lastAct>1800;return idle&&waiting()?5:SPEEDS[1].v}
+function tick(){const t=performance.now();const dtR=Math.min(.25,(t-lastReal)/1000);lastReal=t;if(!S)return;const dt=dtR*speed();step(dt);if(performance.now()-(S._lr||0)>350)S.dirty=true;if(S.dirty)schedule();if(S.aDirty){renderAlerts();S.aDirty=false}}
+function step(dt){/* dt in sim minutes */S.t+=dt;
+ S.objs.forEach(o=>{if(o.t!=='dev')return;const d=o;
+  if((d.dk==='cent'||d.dk==='mcent')&&d.run){d.rem-=dt;S.dirty=true;if(d.rem<=0)devFinish(d)}
+  if(d.dk==='heat'){const tg=d.set;d.temp+=clamp(tg-d.temp,-6*dt,6*dt);d.slots.forEach(id=>{if(id)incub(O(id),d.temp,dt)});if(d.slots.some(Boolean))S.dirty=true}
+  if(d.dk==='vortex'){const id=d.slots[0];if(id&&(d.mode==='on'||(d.mode==='touch'&&S.hold==='vortex'))){const v=O(id);const sec=dt*60;if(!v._vx||now()-v._vx>.02){mixVessel(v,'vortex',sec)}else{chem(v,'vortex',sec)}v._vx=now();v.vort+=sec;if(compIn(v,'pcia')>0||compIn(v,'cia')>0)v.vortPh=(v.vortPh||0)+sec;if(!S.ppe.goggles&&(compIn(v,'pcia')||compIn(v,'cia')))ppeCheck('phenol');S.dirty=true}}
+  if(d.dk==='rotary'&&d.on)d.slots.forEach(id=>{if(id){O(id).rot+=dt;dissolve(O(id),dt,'rot')}});
+  if(d.dk==='freezer')d.slots.forEach(id=>{if(id){O(id).fz+=dt}})});
+ tubes().forEach(v=>{if(v.in&&O(v.in.dev).dk==='heat')return;
+  v.L.forEach(l=>{const m=l.m,vol=mv(m);if(vol<=0)return;const alc=((m.c.etoh||0)+(m.c.iso||0))/vol;
+   if(alc>=.38&&(m.s.dna||0)>.01){const thr=(m.c.etoh||0)>(m.c.iso||0)?.55:.38;if(alc>=thr){const k=v.fz>0&&v.in&&O(v.in.dev).dk==='freezer'?1.2:.35;const x=m.s.dna*Math.min(1,dt*k);m.s.dna-=x;m.s.dnaP=(m.s.dnaP||0)+x}}
+   if(l.k==='emul'&&now()-v.mixAt>4&&!(v.in&&O(v.in.dev).dk==='vortex'&&O(v.in.dev).mode!=='off')){const o=M({pcia:m.c.pcia||0,cia:m.c.cia||0});delete m.c.pcia;delete m.c.cia;l.k='liq';l.n='';const pd=(m.s.protD||0)*.5;m.s.protD-=pd;const idx=v.L.indexOf(l);v.L.splice(idx,0,{k:'org',m:o,n:''});if(pd>0)v.L.splice(idx+1,0,{k:'int',m:M({pel:4},{protD:pd}),n:'طبقة بينية'});S.dirty=true}});
+  if(v.cap==='open'&&v.L.some(l=>l.k==='pel')&&vliq(v)<20&&!v.in){v.dry+=dt;v.L.forEach(l=>{if(l.k==='pel')return;['etoh','iso','water','te'].forEach(k=>{if(l.m.c[k])l.m.c[k]=Math.max(0,l.m.c[k]-.5*dt)})});v.L=v.L.filter(l=>mv(l.m)>.01||l.k==='pel');S.dirty=true}
+  else if(v.dry>0&&vliq(v)>50)0;
+  dissolve(v,dt,'rt')});
+ const h=S.o.hemo;if(h&&h.ch&&!S.scopeOpen)0;
+ if(S._chk===undefined||performance.now()-S._chk>250){S._chk=performance.now();checkSteps()}}
+function incub(v,T,dt){if(T>=45&&T<=58)v.tIn.t50=(v.tIn.t50||0)+dt;if(T>=60&&T<=70)v.tIn.t65=(v.tIn.t65||0)+dt;
+ v.L.forEach(l=>{const m=l.m,vol=mv(m);if(vol<=0)return;const sds=(m.c.sds||0)*.1/vol;if(sds>=.002&&(m.s.nuc||0)>0){const k=T>=45&&T<=62?1/12:T>62?1/9:T>=35?1/40:1/150;const x=m.s.nuc*Math.min(1,dt*k);m.s.nuc-=x;m.s.dna=(m.s.dna||0)+x;m.s.prot=(m.s.prot||0)+x*1.2}
+  if(T>80&&(m.s.dna||0)>0){m.s.shw=(m.s.shw||0)+m.s.dna*dt*.004}});
+ if(v.cap==='open'&&T>40){v.L.forEach(l=>['water','te','tkm2'].forEach(k=>{if(l.m.c[k])l.m.c[k]=Math.max(0,l.m.c[k]-.25*dt)}));if(!v.flag.evap){v.flag.evap=1;note('warn',vName(v)+' في الحاضنة والغطاء مفتوح: تبخر.','أغلق الأنبوب قبل التحضين.')}}
+ dissolve(v,dt,T>=60?'hot':'rt');S.dirty=true}
+function dissolve(v,dt,mode){const k=mode==='hot'?1/150:mode==='rot'?1/240:1/1800;const lq=v.L.filter(l=>l.k==='liq');if(!lq.length)return;const top=lq[lq.length-1];const m=top.m,vol=mv(m);if(vol<=0)return;
+ if(((m.c.etoh||0)+(m.c.iso||0))/vol>.15)return;const od=v.dry>75?.35:1;
+ const pel=v.L.find(l=>l.k==='pel'&&(l.m.s.dnaP||0)>0);if(pel&&vol>30){const x=pel.m.s.dnaP*Math.min(1,dt*k*od*.8);pel.m.s.dnaP-=x;m.s.dna=(m.s.dna||0)+x;['prot','phen','heme'].forEach(s=>{if(pel.m.s[s]){const y=pel.m.s[s]*Math.min(1,dt*k);pel.m.s[s]-=y;m.s[s]=(m.s[s]||0)+y}})}
+ if((m.s.dnaP||0)>0){const x=m.s.dnaP*Math.min(1,dt*k*od);m.s.dnaP-=x;m.s.dna=(m.s.dna||0)+x}}
+
+/* ================= steps ================= */
+function checkSteps(){const st=EXPS[S.ei].steps;let changed=false;
+ st.forEach((s,i)=>{if(S.done[i])return;let ok=false;try{ok=s.ok()}catch(e){}if(ok){S.done[i]=true;changed=true;note('ok','تمت الخطوة '+(i+1)+': '+s.t,'','st'+i);
+   st.forEach((p,j)=>{if(j<i&&!S.done[j]&&!S.skipWarn[j]){S.skipWarn[j]=1;note('warn','الخطوة '+(j+1)+' لم تُنفّذ كما في البروتوكول: '+p.t,'استمرارك مسموح، لكن ستتأثر النتيجة النهائية.','sk'+j)}})}});
+ if(changed){S.stepsDirty=true;S.nbDirty=true}if(S.stepsDirty){renderSteps();S.stepsDirty=false}if(S.nbDirty){renderNB();S.nbDirty=false}}
+
+/* ================= rendering ================= */
+const sv=$('#sv'),world=$('#world'),lensG=$('#lensG');
+let raf=0;function schedule(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;render()})}
+function rgba(c,a){return `rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`}
+const mixc=(a,b,f)=>[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f];
+function lcol(L){const m=L.m,v=Math.max(1e-6,mv(m));
+ if(L.k==='pel'){if(L.n==='كريات حمراء')return '#6d0c14';if(L.n&&L.n.startsWith('طبقة بيضاء'))return '#f3eee2';if(L.n==='راسب DNA')return 'rgba(240,244,248,.92)';if(L.n==='راسب بروتيني')return '#f6f4ee';
+  const pv=(m.c.pel||10);const red=clamp(((m.s.heme||0)/pv)/120+((m.s.rbc||0)/pv)*1.5,0,1);return rgba(mixc([238,234,226],[150,24,34],red),1)}
+ if(L.k==='int')return 'rgba(248,246,240,.98)';if(L.k==='emul')return 'rgba(243,238,229,.96)';
+ if(L.k==='org')return m.c.pcia?'rgba(244,212,160,.82)':'rgba(232,238,244,.55)';
+ const rbc=(m.s.rbc||0)/v,hm=(m.s.heme||0)/v;let base=[214,230,242],a=.42;
+ if(m.c.blood&&rbc<.03&&!m.c.np40&&!m.c.tkm1&&!m.c.saline&&(m.c.blood/v)>.6){base=[244,216,132];a=.85}
+ if(m.c.buf){base=[238,226,196];a=.55}
+ const red=clamp(rbc*2.6,0,1);if(red>.004)return rgba(mixc(base,[122,12,22],Math.max(red,.22+red*.5)),Math.min(.98,.6+red*2));
+ const he=clamp(hm/60,0,1);if(he>.003)return rgba(mixc(base,[176,28,40],Math.max(.15,he)),.5+.45*he);
+ return rgba(base,a)}
+function mcol(m){return lcol({k:isOrg(m)?'org':'liq',m})}
+function vPath(v,out){const s=VT[v.vt],R=innerR(v),Hi=innerH(v),N=24,p=[];for(let i=0;i<=N;i++){const hn=i/N;p.push([hwN(v.vt,hn)*R+(out?1.6:0),v.y-2-hn*Hi])}
+ let d=`M${(v.x-p[N][0]).toFixed(1)},${(v.y-s.H).toFixed(1)}`;for(let i=N;i>=0;i--)d+=`L${(v.x-p[i][0]).toFixed(1)},${p[i][1].toFixed(1)}`;if(out)d+=`L${v.x},${v.y}`;for(let i=0;i<=N;i++)d+=`L${(v.x+p[i][0]).toFixed(1)},${p[i][1].toFixed(1)}`;return d+`L${(v.x+p[N][0]).toFixed(1)},${(v.y-s.H).toFixed(1)}Z`}
+function drawV(v){const s=VT[v.vt];if(hiddenV(v))return '';const id=v.id;let g='';const top=v.y-s.H;
+ g+=`<defs><clipPath id="c_${id}"><path d="${vPath(v,false)}"/></clipPath></defs>`;
+ if(s.amber||v.vt==='bottle'){g+=`<path d="${vPath(v,true)}" fill="${s.amber?'rgba(120,64,20,.55)':'rgba(230,240,248,.18)'}" stroke="rgba(255,255,255,.7)" stroke-width="1.2"/>`}
+ else g+=`<path d="${vPath(v,true)}" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.8)" stroke-width="1.1"/>`;
+ let cum=0;const R=innerR(v);g+=`<g clip-path="url(#c_${id})">`;
+ v.L.forEach(L=>{const a=cum,b=cum+mv(L.m);cum=b;const y0=yOfH(v,v2h(v.vt,a)),y1=yOfH(v,v2h(v.vt,b));if(y0-y1<.05&&L.k!=='pel')return;g+=`<rect x="${v.x-R-1}" y="${(Math.min(y1,y0-.6)).toFixed(2)}" width="${2*R+2}" height="${Math.max(.6,y0-y1).toFixed(2)}" fill="${lcol(L)}"/>`});
+ if(cum>0){const yt=yOfH(v,v2h(v.vt,cum));const hw=hwN(v.vt,v2h(v.vt,cum))*R;g+=`<path d="M${v.x-hw},${yt-1.2} Q${v.x},${yt+1.6} ${v.x+hw},${yt-1.2}" stroke="rgba(255,255,255,.75)" stroke-width=".6" fill="none"/>`;
+  if(v.bub)for(let i=0;i<v.bub*2;i++)g+=`<circle cx="${v.x-hw*.6+i*hw*.4}" cy="${yt+1.2}" r="1.1" fill="none" stroke="#fff" stroke-width=".4"/>`}
+ if(v.str){const yt=yOfH(v,v2h(v.vt,cum*.7));g+=`<path d="M${v.x-6},${yt} q3,-5 6,0 t6,0 M${v.x-5},${yt+5} q3,-4 5,0 t5,-1" stroke="#fff" stroke-width="1.1" fill="none" opacity=".95"/>`}
+ if(v.tipIn)g+=`<path d="M${v.x-3},${v.y-10} l6,-24" stroke="#f2c33a" stroke-width="3"/>`;
+ g+='</g>';
+ /* graduations */
+ if(v.vt==='f15'){[1000,2000,3000,4000,5000,6000,7000,8000,9000,10000,11000,12000,13000,14000,15000].forEach(m=>{const y=yOfH(v,v2h(v.vt,m));g+=`<line x1="${v.x-R}" x2="${v.x-R+(m%5000?3:6)}" y1="${y}" y2="${y}" stroke="rgba(255,255,255,.75)" stroke-width=".45"/>`;if(m%5000===0)g+=`<text x="${v.x-R+7}" y="${y+1.5}" font-size="4.2" fill="#fff" direction="ltr">${m/1000}</text>`})}
+ if(v.vt==='micro'||v.vt==='micro2'){[100,500,1000,1500].forEach(m=>{if(m>s.cap)return;const y=yOfH(v,v2h(v.vt,m));g+=`<line x1="${v.x-R}" x2="${v.x-R+3}" y1="${y}" y2="${y}" stroke="rgba(255,255,255,.75)" stroke-width=".4"/><text x="${v.x-R+3.6}" y="${y+1.3}" font-size="3.4" fill="#fff" direction="ltr">${m/1000}</text>`})}
+ if(v.vt==='edta')g+=`<rect x="${v.x-R-1.6}" y="${top+26}" width="${2*R+3.2}" height="40" fill="rgba(255,255,255,.82)"/><text x="${v.x}" y="${top+40}" font-size="6" text-anchor="middle" fill="#333">K2 EDTA</text><text x="${v.x}" y="${top+52}" font-size="5.5" text-anchor="middle" fill="#333">${esc(v.sh)}</text>`;
+ if(s.capT==='screw'&&(v.vt==='bottle'||s.amber))g+=`<rect x="${v.x-24}" y="${top+42}" width="48" height="40" rx="3" fill="rgba(255,255,255,.9)"/><text x="${v.x}" y="${top+58}" font-size="8.5" font-weight="700" text-anchor="middle" fill="#1d2329">${esc((v.lab||'').split(' ')[0])}</text><text x="${v.x}" y="${top+70}" font-size="6.5" text-anchor="middle" fill="#3a434c">${esc((v.lab||'').split(' ').slice(1).join(' '))}</text>`;
+ /* caps */
+ if(s.capT==='hinge'){g+=`<rect x="${v.x-R-3}" y="${top-3}" width="${2*R+6}" height="4" rx="1.4" fill="#e7ecef"/>`;g+=v.cap==='closed'?`<rect data-p="cap" x="${v.x-R-2}" y="${top-9}" width="${2*R+4}" height="7" rx="2" fill="#f3f6f8" stroke="#a3acb5" stroke-width=".6"/>`:`<path data-p="cap" d="M${v.x+R+3},${top-1} q9,-2 11,-16" stroke="#f3f6f8" stroke-width="6" fill="none" stroke-linecap="round"/>`}
+ if(s.capT==='screw'){const cw=v.vt==='f15'?2*R+6:2*s.mouth+10,cx=v.x;g+=v.cap==='closed'?`<rect data-p="cap" x="${cx-cw/2}" y="${top-12}" width="${cw}" height="13" rx="2" fill="${s.capC}" stroke="rgba(0,0,0,.4)"/>`:`<rect data-p="cap" x="${cx+cw/2+3}" y="${v.y-12}" width="${cw}" height="11" rx="2" fill="${s.capC}" opacity=".95"/>`}
+ if(s.capT==='stopper'){g+=v.cap==='closed'?`<rect data-p="cap" x="${v.x-R-3}" y="${top-14}" width="${2*R+6}" height="16" rx="3" fill="${s.capC}"/>`:`<rect data-p="cap" x="${v.x+R+4}" y="${v.y-14}" width="${2*R+6}" height="13" rx="3" fill="${s.capC}"/>`}
+ if(v.sh&&!(v.vt==='edta')&&!v.in)g+=`<text x="${v.x}" y="${v.y+12}" font-size="9.5" text-anchor="middle" fill="#e6eaee">${esc(v.sh)}</text>`;
+ const sel=S.sel===v.id?`<rect x="${v.x-s.W/2-5}" y="${top-18}" width="${s.W+10}" height="${s.H+22}" rx="6" fill="none" stroke="#f2bd2c" stroke-width="1.6" stroke-dasharray="4 3"/>`:'';
+ return `<g data-o="${id}"><rect x="${v.x-s.W/2-3}" y="${top-14}" width="${s.W+6}" height="${s.H+16}" fill="transparent"/>${sel}${g}</g>`}
+function drawMP(p){const P=PIP[p.model],T=p.tip?TIPS[p.tip.k]:null,x=p.x,y=p.y;let s='';const L=T?T.L:0,nb=y-L;
+ if(T){s+=`<path d="M${x-.9},${y} L${x+.9},${y} L${x+T.W},${nb} L${x-T.W},${nb}Z" fill="${T.col}" stroke="rgba(0,0,0,.35)" stroke-width=".45"/>`;
+  let cum=0;const capE=T.cap*1.12;p.tip.segs.forEach(sg=>{const h0=L*Math.cbrt(cum/capE),h1=L*Math.cbrt(Math.min(capE,cum+sg.v)/capE);cum+=sg.v;if(sg.k!=='liq')return;const w0=.9+(T.W-.9)*h0/L,w1=.9+(T.W-.9)*h1/L;
+   s+=`<path d="M${x-w0},${y-h0}L${x+w0},${y-h0}L${x+w1},${y-h1}L${x-w1},${y-h1}Z" fill="${mcol(sg.m)}"/><line x1="${x-w1}" x2="${x+w1}" y1="${y-h1}" y2="${y-h1}" stroke="#fff" stroke-width=".25"/>`});
+  if(mv(p.tip.film||M())>.01)s+=`<circle cx="${x}" cy="${y-1.2}" r=".7" fill="rgba(255,255,255,.8)"/>`}
+ const bt=nb-22-112;
+ s+=`<path d="M${x-2.2},${nb} L${x+2.2},${nb} L${x+5.5},${nb-22} L${x-5.5},${nb-22}Z" fill="${p.sh?'#d9b3a8':'#cfd5db'}" stroke="#8d969f" stroke-width=".6"/>`;
+ s+=`<rect x="${x-12}" y="${bt}" width="24" height="112" rx="8" fill="#e9edf0" stroke="#8d969f" stroke-width=".7"/><rect x="${x-12}" y="${bt+5}" width="24" height="7" fill="${P.col}"/>`;
+ s+=`<rect data-p="eject" x="${x+10}" y="${bt+10}" width="8" height="18" rx="2" fill="#9aa4ae" stroke="#6d767f" stroke-width=".5"/>`;
+ const ds=digits(p);s+=`<g data-p="knob"><rect x="${x-7}" y="${bt+22}" width="14" height="38" rx="2" fill="#15181b"/>`;ds.forEach((d,i)=>{s+=`<rect x="${x-5}" y="${bt+24+i*9}" width="10" height="8" fill="#f5f5f1"/><text x="${x}" y="${bt+30.6+i*9}" font-size="7" font-weight="700" text-anchor="middle" fill="${d.r?'#c3311c':'#15181b'}">${d.ch}</text>`});s+='</g>';
+ s+=`<text x="${x}" y="${bt+72}" font-size="6.5" font-weight="700" text-anchor="middle" fill="#30363c">${p.model}</text><text x="${x}" y="${bt+80}" font-size="4.6" text-anchor="middle" fill="#5d666f">${P.min}-${P.max} µL</text>`;
+ const off=p.d*12;s+=`<rect x="${x-2.8}" y="${bt-24+off}" width="5.6" height="${26-off}" fill="#a9b1b9"/><rect data-p="plunger" x="${x-10}" y="${bt-33+off}" width="20" height="10" rx="4" fill="${P.col}" stroke="#6d767f" stroke-width=".7"/>`;
+ return `<g data-o="${p.id}">${s}<rect x="${x-12}" y="${bt}" width="24" height="112" fill="transparent" style="pointer-events:none"/></g>`}
+function digits(p){const P=PIP[p.model];const str=fx(p.vol,P.dec).replace('.','').padStart(4,'0').slice(-4);return str.split('').map((ch,i)=>({ch,r:i>=4-P.dec}))}
+function drawSP(o){const x=o.x,y=o.y;let s='';const tl=12,len=250,top=y-tl-len;
+ s+=`<path d="M${x-.8},${y} L${x+.8},${y} L${x+4},${y-tl} L${x+4},${top} L${x-4},${top} L${x-4},${y-tl}Z" fill="rgba(235,244,250,.25)" stroke="rgba(255,255,255,.8)" stroke-width=".6"/>`;
+ const hOf=V=>V<=60?tl*Math.cbrt(V/60):tl+(V-60)/11000*len;
+ let cum=0;o.segs.forEach(sg=>{const h0=hOf(cum),h1=hOf(cum+sg.v);cum+=sg.v;if(sg.k!=='liq')return;s+=`<rect x="${x-3.4}" y="${y-h1}" width="6.8" height="${h1-h0}" fill="${mcol(sg.m)}"/>`});
+ for(let m=0;m<=100;m++){const V=(10-m/10)*1000;const yy=y-hOf(V+60);const big=m%10===0,mid=m%5===0;s+=`<line x1="${x-4}" x2="${x-4+(big?5:mid?3.5:2)}" y1="${yy}" y2="${yy}" stroke="#fff" stroke-width="${big?.45:.25}"/>`;if(big)s+=`<text x="${x+1.6}" y="${yy+1.4}" font-size="3.6" fill="#fff" direction="ltr">${m/10}</text>`}
+ s+=`<rect x="${x-13}" y="${top-72}" width="26" height="74" rx="7" fill="#3b7d5a"/><rect x="${x-9}" y="${top-64}" width="18" height="8" rx="2" fill="#2a5d42"/><text x="${x}" y="${top-24}" font-size="5" text-anchor="middle" fill="#e8f5ec">10 mL</text>`;
+ s+=`<g data-p="wheel"><circle cx="${x+13}" cy="${top-44}" r="10" fill="#cfd7dc" stroke="#55606a"/>${[0,1,2,3,4,5].map(i=>`<line x1="${x+13}" y1="${top-54}" x2="${x+13}" y2="${top-48}" stroke="#55606a" transform="rotate(${i*30+(o.rot||0)} ${x+13} ${top-44})"/>`).join('')}</g>`;
+ return `<g data-o="${o.id}">${s}</g>`}
+function drawPP(o){const x=o.x,y=o.y;let s='';const cap=y-48,bod=cap-62;
+ s+=`<path d="M${x-.7},${y} L${x+.7},${y} L${x+1.4},${cap} L${x+5},${cap-10} L${x+5},${bod} L${x-5},${bod} L${x-5},${cap-10} L${x-1.4},${cap}Z" fill="rgba(235,244,250,.25)" stroke="rgba(255,255,255,.85)" stroke-width=".6"/>`;
+ const hOf=V=>V<=40?48*V/40:V<=140?48+10*(V-40)/100:58+(V-140)/1000*52;let cum=0;o.segs.forEach(sg=>{const h0=hOf(cum),h1=hOf(cum+sg.v);cum+=sg.v;if(sg.k!=='liq')return;const w=h1>50?4.3:1.2;s+=`<rect x="${x-w}" y="${y-h1}" width="${2*w}" height="${h1-h0}" fill="${mcol(sg.m)}"/>`});
+ const sq=o.sq||0;s+=`<path data-p="bulb" d="M${x-6},${bod} q${-3+sq*2},-16 ${-1+sq},-30 q7,-8 14,0 q${2-sq},14 ${-1+sq*1},30Z" fill="#c8322c" stroke="#7d1b17" stroke-width=".6"/>`;
+ return `<g data-o="${o.id}">${s}</g>`}
+function drawHook(o){const x=o.x,y=o.y;let s=`<path d="M${x},${y-170} L${x},${y-6} q0,6 -5,6 q-5,0 -5,-7" stroke="rgba(235,244,250,.9)" stroke-width="2.2" fill="none"/>`;if(o.load)s+=`<path d="M${x-9},${y-4} q4,-6 9,-1 q-4,6 -9,1" fill="#fff" stroke="#e8e8e8"/>`;return `<g data-o="${o.id}">${s}<rect x="${x-10}" y="${y-172}" width="14" height="176" fill="transparent"/></g>`}
+function drawDev(d){const x=d.x,y=d.y,w=d.w,h=d.h,top=y-h;let s='';const id=d.id;
+ const knob=(cx,cy,k,label,val)=>`<g data-p="dial" data-k="${k}"><circle cx="${cx}" cy="${cy}" r="10" fill="#2b3036" stroke="#9aa4ae"/><line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy-8}" stroke="#f2bd2c" stroke-width="2" transform="rotate(${(val*37)%300} ${cx} ${cy})"/></g><text x="${cx}" y="${cy+20}" font-size="7.5" text-anchor="middle" fill="#2d3339">${label}</text>`;
+ if(d.dk==='cent'||d.dk==='mcent'){const big=d.dk==='cent';s+=`<rect x="${x}" y="${top+(big?26:18)}" width="${w}" height="${h-(big?26:18)}" rx="10" fill="#e9ecef" stroke="#9aa4ae"/>`;
+  const cx=x+w/2,cy=top+(big?30:24),rx=big?84:56,ry=big?22:15;
+  if(d.lid==='open'){s+=`<g data-p="lid"><path d="M${x+6},${top+(big?26:18)} L${x+14},${top-(big?60:42)} L${x+w-14},${top-(big?60:42)} L${x+w-6},${top+(big?26:18)}Z" fill="#cfd5db" stroke="#8d969f"/></g>`;
+   s+=`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#59636d"/><ellipse cx="${cx}" cy="${cy}" rx="${rx*.82}" ry="${ry*.8}" fill="#7a858f"/>`;
+   d.slots.forEach((tid,i)=>{const [sx,sy]=slotPos(d,i);s+=`<ellipse cx="${sx}" cy="${sy}" rx="${big?9:6}" ry="${big?4:3}" fill="#2a3036"/>`;if(tid){const v=O(tid);const c=VT[v.vt].capC||'#f1f4f6';s+=`<g data-o="${tid}"><ellipse cx="${sx}" cy="${sy-2}" rx="${big?8:5.5}" ry="${big?4:3}" fill="${v.cap==='closed'?c:'#cfd8de'}" stroke="#222" stroke-width=".5"/><text x="${sx}" y="${sy-6}" font-size="6.5" text-anchor="middle" fill="#fff">${esc(v.sh||'')}</text></g>`}})}
+  else{const ang=d.run?(S.t*2000)%360:0;s+=`<path data-p="lid" d="M${x+4},${top+(big?28:20)} Q${cx},${top-(big?10:6)} ${x+w-4},${top+(big?28:20)}Z" fill="#d4dade" stroke="#8d969f"/>`;if(d.run)s+=`<ellipse cx="${cx}" cy="${cy+4}" rx="${rx*.5}" ry="${ry*.35}" fill="none" stroke="rgba(60,70,80,.45)" stroke-dasharray="6 5" transform="rotate(${ang%30} ${cx} ${cy+4})"/>`}
+  const py=top+(big?66:46);s+=`<rect x="${x+12}" y="${py}" width="${big?92:70}" height="${big?26:20}" rx="3" fill="#0f1a14"/>`;
+  const disp=d.msg==='LID'?'LID OPEN':d.msg==='EMPTY'?'EMPTY':d.run?`${d.rpm} rpm  ${fx(Math.max(0,d.rem),1)}′`:`${d.rpm} rpm  ${d.min}′`;s+=`<text x="${x+12+(big?46:35)}" y="${py+(big?17:13.5)}" font-size="${big?9:7.5}" text-anchor="middle" fill="#8ff0b8" direction="ltr">${disp}</text>`;
+  s+=knob(x+(big?128:96),py+13,'rpm','RPM',d.rpm/500)+knob(x+(big?160:122),py+13,'min','TIME',d.min);
+  s+=`<g data-p="start"><rect x="${x+(big?182:12)}" y="${big?py+3:py+28}" width="${big?28:36}" height="${big?20:14}" rx="4" fill="${d.run?'#c3311c':'#2a8a52'}"/><text x="${x+(big?196:30)}" y="${big?py+16:py+38}" font-size="6.5" text-anchor="middle" fill="#fff">${d.run?'STOP':'START'}</text></g>`;
+  if(d.run&&d.imb)s=`<g transform="translate(${Math.sin(S.t*900)*2} 0)">${s}</g>`;
+  s+=`<text x="${x+w/2}" y="${y+12}" font-size="9" text-anchor="middle" fill="#cfd6dc">${big?'Centrifuge':'Microcentrifuge'}</text>`}
+ if(d.dk==='vortex'){s+=`<path d="M${x},${y} L${x+8},${top+40} L${x+w-8},${top+40} L${x+w},${y}Z" fill="#e3e7ea" stroke="#8d969f"/><g data-p="cup"><ellipse cx="${x+w/2}" cy="${top+38}" rx="20" ry="7" fill="#2f353b"/><ellipse cx="${x+w/2}" cy="${top+35}" rx="14" ry="5" fill="#4a535c"/></g>`;
+  s+=`<g data-p="switch"><rect x="${x+12}" y="${y-30}" width="30" height="16" rx="3" fill="#2b3036"/><rect x="${x+12+(d.mode==='off'?2:d.mode==='touch'?10:18)}" y="${y-28}" width="10" height="12" rx="2" fill="#f2bd2c"/></g><text x="${x+27}" y="${y-34}" font-size="6.5" text-anchor="middle" fill="#2d3339" direction="ltr">${d.mode==='off'?'OFF':d.mode==='touch'?'TOUCH':'ON'}</text>`;
+  s+=knob(x+w-22,y-22,'spd','SPEED',d.spd);s+=`<text x="${x+w/2}" y="${y+12}" font-size="9" text-anchor="middle" fill="#cfd6dc">Vortex</text>`}
+ if(d.dk==='heat'){s+=`<rect x="${x}" y="${top+20}" width="${w}" height="${h-20}" rx="8" fill="#dfe3e6" stroke="#8d969f"/><rect x="${x+8}" y="${top+12}" width="${w-60}" height="16" rx="3" fill="#b9c0c6"/>`;for(let i=0;i<d.n;i++)s+=`<ellipse cx="${x+28+i*37}" cy="${top+18}" rx="8" ry="3" fill="#59636d"/>`;
+  s+=`<rect x="${x+w-50}" y="${top+30}" width="42" height="18" rx="3" fill="#0f1a14"/><text x="${x+w-29}" y="${top+42}" font-size="8" text-anchor="middle" fill="#ff9d7a" direction="ltr">${fx(d.temp,0)}/${d.set}°C</text>`+knob(x+w-30,y-14,'set','SET °C',d.set/5);
+  s+=`<text x="${x+w/2}" y="${y+12}" font-size="9" text-anchor="middle" fill="#cfd6dc">Heat block</text>`}
+ if(d.dk==='scope'){const cx=x+70;s+=`<rect x="${x+10}" y="${y-18}" width="120" height="18" rx="4" fill="#2f353b"/><path d="M${x+95},${y-18} L${x+110},${top+40} L${x+124},${top+44} L${x+112},${y-18}Z" fill="#3b434b"/>`;
+  s+=`<rect data-p="stage" x="${x+18}" y="${y-110}" width="110" height="10" rx="2" fill="#2f353b"/><rect x="${cx-10}" y="${y-100}" width="20" height="40" fill="#555e66"/><circle cx="${cx}" cy="${y-40}" r="10" fill="#f6e7a8" opacity=".75"/>`;
+  s+=`<rect x="${cx-8}" y="${y-160}" width="16" height="30" fill="#b6bec5"/><rect x="${cx-5}" y="${y-132}" width="10" height="18" fill="#c3311c"/><rect x="${cx-16}" y="${y-190}" width="60" height="34" rx="6" fill="#e6e9ec" stroke="#8d969f"/>`;
+  s+=`<g data-p="eyepiece"><rect x="${cx+6}" y="${top+4}" width="14" height="46" rx="3" fill="#30363c" transform="rotate(-25 ${cx+13} ${top+27})"/><rect x="${cx+4}" y="${top-2}" width="18" height="10" rx="2" fill="#1d2126" transform="rotate(-25 ${cx+13} ${top+27})"/></g>`;
+  s+=`<circle cx="${x+118}" cy="${y-70}" r="9" fill="#59636d"/><circle cx="${x+118}" cy="${y-70}" r="5" fill="#7a858f"/><text x="${x+75}" y="${y+12}" font-size="9" text-anchor="middle" fill="#cfd6dc">Microscope</text>`}
+ if(d.dk==='nano'){s+=`<rect x="${x}" y="${top+20}" width="${w}" height="${h-20}" rx="8" fill="#e9ecef" stroke="#8d969f"/><rect x="${x+50}" y="${top+30}" width="54" height="40" rx="3" fill="#0f1a14"/>`;
+  const r=d.read;const lines=!r?['NanoDrop','ضع 1–2 µL']:r.err?['Error',r.err.slice(0,14)]:r.blank?['Blank','OK']:[fx(r.conc,1)+' ng/µL','260/280 '+fx(r.r280,2),'260/230 '+fx(r.r230,2)];
+  lines.forEach((l,i)=>s+=`<text x="${x+77}" y="${top+42+i*10}" font-size="6.6" text-anchor="middle" fill="#8ff0b8" direction="ltr">${esc(l)}</text>`);
+  s+=`<circle cx="${x+30}" cy="${y-30}" r="5" fill="#b8c0c6" stroke="#6d767f"/>`;if(d.ped&&mv(d.ped)>.01)s+=`<ellipse cx="${x+30}" cy="${y-35}" rx="2.6" ry="1.8" fill="rgba(200,225,250,.9)"/>`;
+  s+=d.arm==='down'?`<path data-p="arm" d="M${x+14},${top+30} L${x+40},${top+30} L${x+40},${y-37} L${x+20},${y-37}Z" fill="#cfd5db" stroke="#8d969f"/>`:`<path data-p="arm" d="M${x+14},${top+30} L${x+18},${top-20} L${x+28},${top-20} L${x+40},${top+30}Z" fill="#cfd5db" stroke="#8d969f"/>`;
+  s+=`<text x="${x+w/2}" y="${y+12}" font-size="9" text-anchor="middle" fill="#cfd6dc">NanoDrop</text>`}
+ if(d.dk==='freezer'){s+=`<rect x="${x}" y="${top}" width="${w}" height="${h}" rx="6" fill="#eef1f4" stroke="#8d969f"/>`;if(d.door==='open'){s+=`<rect x="${x+8}" y="${top+30}" width="${w-16}" height="${h-38}" fill="#cfe1ee"/>`;d.slots.forEach((tid,i)=>{});s+=`<rect data-p="door" x="${x-30}" y="${top+4}" width="30" height="${h-8}" rx="3" fill="#dfe5ea" stroke="#8d969f"/>`}
+  else s+=`<rect data-p="door" x="${x+4}" y="${top+26}" width="${w-8}" height="${h-30}" rx="4" fill="#e3e8ec" stroke="#9aa4ae"/><rect x="${x+w-18}" y="${top+60}" width="5" height="50" rx="2" fill="#9aa4ae" style="pointer-events:none"/>`;
+  s+=`<rect x="${x+8}" y="${top+6}" width="54" height="15" rx="3" fill="#0f1a14"/><text x="${x+35}" y="${top+16.5}" font-size="8" text-anchor="middle" fill="#7fc8ff" direction="ltr">-20 °C</text><text x="${x+w/2}" y="${y+12}" font-size="9" text-anchor="middle" fill="#cfd6dc">Freezer</text>`}
+ if(d.dk==='rotary'){s+=`<rect x="${x}" y="${y-30}" width="${w}" height="30" rx="6" fill="#dfe3e6" stroke="#8d969f"/><circle cx="${x+70}" cy="${y-50}" r="34" fill="none" stroke="#8d969f" stroke-width="4" stroke-dasharray="${d.on?'10 6':'0'}" transform="rotate(${d.on?(S.t*90)%360:0} ${x+70} ${y-50})"/>`;
+  s+=`<g data-p="pwr"><rect x="${x+8}" y="${y-24}" width="26" height="14" rx="3" fill="#2b3036"/><circle cx="${x+(d.on?28:14)}" cy="${y-17}" r="5" fill="${d.on?'#62d39b':'#9aa4ae'}"/></g><text x="${x+w/2}" y="${y+12}" font-size="9" text-anchor="middle" fill="#cfd6dc">Rotary mixer</text>`}
+ return `<g data-o="${id}">${s}</g>`}
+function drawMisc(o){const x=o.x,y=o.y;let s='';
+ if(o.t==='rack'){const w=o.n*o.sp+20;s=`<rect x="${x}" y="${y-30}" width="${w}" height="30" rx="4" fill="${o.kind==='big'?'#3567d4':'#e8eaed'}" opacity=".95"/><rect x="${x}" y="${y-34}" width="${w}" height="8" rx="3" fill="${o.kind==='big'?'#4d7de6':'#f6f7f8'}"/>`;return `<g>${s}</g>`}
+ if(o.t==='tipbox'){const T=TIPS[o.k];s=`<rect x="${x}" y="${y-40}" width="58" height="40" rx="4" fill="#e3e7ea" stroke="#8d969f"/><rect x="${x}" y="${y-46}" width="58" height="8" rx="3" fill="${o.k==='b'?'#3a6fd0':o.k==='y'?'#e0a91c':'#c8d0d6'}"/>`;
+  for(let r=0;r<2;r++)for(let c=0;c<6;c++)s+=`<circle cx="${x+7+c*9}" cy="${y-30+r*12}" r="3.2" fill="${T.col}" stroke="rgba(0,0,0,.25)"/>`;
+  s+=`<text x="${x+29}" y="${y+12}" font-size="9" text-anchor="middle" fill="#cfd6dc">${T.cap===20?'10 µL':T.cap+' µL'}</text>`;return `<g data-o="${o.id}" data-fixed="1">${s}</g>`}
+ if(o.t==='bin')return `<g data-o="${o.id}" data-fixed="1"><path d="M${x-28},${y-60} L${x-22},${y} L${x+22},${y} L${x+28},${y-60}Z" fill="#c3311c"/><rect x="${x-31}" y="${y-66}" width="62" height="8" rx="2" fill="#e0533d"/><text x="${x}" y="${y-28}" font-size="8" text-anchor="middle" fill="#fff">نفايات</text><text x="${x}" y="${y-18}" font-size="8" text-anchor="middle" fill="#fff">رؤوس/أدوات</text></g>`;
+ if(o.t==='stand')return `<g><rect x="${x-60}" y="${y-8}" width="120" height="8" rx="3" fill="#59636d"/><rect x="${x-3}" y="${y-330}" width="6" height="324" fill="#7a858f"/><rect x="${x-60}" y="${y-330}" width="120" height="8" rx="3" fill="#7a858f"/></g>`;
+ if(o.t==='holder')return `<g><path d="M${x-14},${y-50} L${x-12},${y} L${x+12},${y} L${x+14},${y-50}Z" fill="rgba(230,240,248,.2)" stroke="rgba(255,255,255,.6)"/></g>`;
+ if(o.t==='spholder')return `<g><rect x="${x-10}" y="${y-60}" width="20" height="60" rx="3" fill="rgba(230,240,248,.18)" stroke="rgba(255,255,255,.55)"/></g>`;
+ if(o.t==='tbox')return `<g><rect x="${x-30}" y="${y-28}" width="60" height="28" rx="4" fill="#f2f4f6" stroke="#9aa4ae"/><text x="${x}" y="${y-10}" font-size="7.5" text-anchor="middle" fill="#3a434c">مناديل خالية من الوبر</text></g>`;
+ if(o.t==='tissue')return `<g data-o="${o.id}"><path d="M${x-14},${y} q4,-14 0,-22 q14,4 28,0 q-4,10 0,22Z" fill="${o.wet?'#e6f2ff':'#ffffff'}" stroke="#b9c2ca"/>${o.wet?`<text x="${x}" y="${y-8}" font-size="6" text-anchor="middle" fill="#2856d8">مبلل</text>`:''}</g>`;
+ if(o.t==='spray')return `<g data-o="${o.id}" data-fixed="1"><rect x="${x-14}" y="${y-70}" width="28" height="70" rx="6" fill="rgba(220,236,250,.5)" stroke="#fff"/><rect x="${x-6}" y="${y-88}" width="12" height="18" fill="#2f6fe0"/><rect x="${x-16}" y="${y-92}" width="14" height="6" fill="#2f6fe0"/><text x="${x}" y="${y-34}" font-size="8" text-anchor="middle" fill="#fff" font-weight="700">70%</text><text x="${x}" y="${y-24}" font-size="6.5" text-anchor="middle" fill="#fff">إيثانول</text></g>`;
+ if(o.t==='hemo'){const h=o;s=`<rect x="${x-60}" y="${y-8}" width="120" height="8" rx="1.5" fill="rgba(225,240,250,.55)" stroke="#fff" stroke-width=".7"/><rect x="${x-30}" y="${y-8}" width="60" height="2" fill="rgba(255,255,255,.5)"/>`;
+  s+=`<path d="M${x-36},${y-8} l4,-0 l-2,3Z" fill="#fff"/>`;if(h.ch&&h.ch.v>0)s+=`<rect x="${x-30}" y="${y-8}" width="${Math.min(60,h.ch.v*6)}" height="3" fill="${mcol(h.ch.m)}" opacity=".9"/>`;
+  if(h.clean)s+=`<text x="${x+44}" y="${y+10}" font-size="7" fill="#9fe3b9">نظيفة</text>`;
+  s+=`<text x="${x}" y="${y+10}" font-size="8" text-anchor="middle" fill="#cfd6dc">Hemocytometer</text>`;return `<g data-o="${o.id}">${s}<rect x="${x-62}" y="${y-14}" width="124" height="16" fill="transparent"/></g>`}
+ if(o.t==='cover'){const on=o.on?O(o.on):null;const cx=on?on.x:x,cy=on?on.y-8:y;s=`<rect x="${cx-34}" y="${cy-3}" width="68" height="3" fill="rgba(240,250,255,.75)" stroke="#fff" stroke-width=".5"/>`;if(!on)s+=`<text x="${cx}" y="${cy+12}" font-size="8" text-anchor="middle" fill="#cfd6dc">غطاء الشريحة</text>`;return `<g data-o="${o.id}">${s}<rect x="${cx-36}" y="${cy-8}" width="72" height="${on?6:22}" fill="transparent"/></g>`}
+ if(o.t==='ppe'){const on=S.ppe[o.k];const lbl=PPE[o.k];let ic='';
+  if(o.k==='coat')ic=`<path d="M${x-22},${y-60} l10,-10 h24 l10,10 l6,50 h-12 v18 h-32 v-18 h-12Z" fill="#f7f8fa" stroke="#9aa4ae"/>`;
+  if(o.k==='gloves')ic=`<rect x="${x-26}" y="${y-62}" width="52" height="40" rx="4" fill="#3567d4"/><text x="${x}" y="${y-38}" font-size="8" text-anchor="middle" fill="#fff">NITRILE</text>`;
+  if(o.k==='goggles')ic=`<path d="M${x-26},${y-48} q0,-14 14,-14 h24 q14,0 14,14 q0,10 -12,10 q-8,0 -12,-6 q-4,6 -12,6 q-16,0 -16,-10Z" fill="rgba(200,230,250,.6)" stroke="#2f353b" stroke-width="2"/>`;
+  return `<g data-o="${o.id}" data-p="wear">${on?`<rect x="${x-34}" y="${y-80}" width="68" height="86" rx="8" fill="rgba(98,211,155,.18)" stroke="#62d39b"/>`:''}${ic}<text x="${x}" y="${y+2}" font-size="9" text-anchor="middle" fill="#2d3339">${lbl}</text><text x="${x}" y="${y+14}" font-size="7.5" text-anchor="middle" fill="${on?'#1d7346':'#7a828a'}">${on?'مُرتدى ✓':'اضغط لارتدائه'}</text></g>`}
+ if(o.t==='clock'){const m=S.t,a=(m%60)*6,b=((m/60)%12)*30+120;const sp=SPEEDS[S.spd],auto=S.spd===0;const eff=speed();
+  return `<g data-o="clock" data-p="clock"><circle cx="${x}" cy="${y}" r="36" fill="#fff" stroke="#2f353b" stroke-width="3"/>${[...Array(12)].map((_,i)=>`<line x1="${x}" y1="${y-31}" x2="${x}" y2="${y-27}" stroke="#2f353b" transform="rotate(${i*30} ${x} ${y})"/>`).join('')}
+   <line x1="${x}" y1="${y}" x2="${x}" y2="${y-20}" stroke="#2f353b" stroke-width="3" transform="rotate(${b} ${x} ${y})"/><line x1="${x}" y1="${y}" x2="${x}" y2="${y-29}" stroke="#2f353b" stroke-width="2" transform="rotate(${a} ${x} ${y})"/><circle cx="${x}" cy="${y}" r="2.5" fill="#c3311c"/>
+   <text x="${x}" y="${y+52}" font-size="10" text-anchor="middle" fill="#2d3339">${clockStr()} — ${auto?'تلقائي':sp.n}${auto&&eff>1?' ⏩':''}</text><text x="${x}" y="${y+64}" font-size="8" text-anchor="middle" fill="#59616a">اضغط لتغيير سرعة الوقت</text></g>`}
+ if(o.t==='hood'){const w=o.w,h=o.h,top=y-h;return `<g><rect x="${x}" y="${top}" width="${w}" height="${h}" fill="#c9d2da"/><rect x="${x+10}" y="${top+24}" width="${w-20}" height="${h-24}" fill="#e7edf2"/><rect x="${x}" y="${top}" width="${w}" height="22" fill="#59636d"/><text x="${x+w/2}" y="${top+15}" font-size="10" text-anchor="middle" fill="#fff">خزانة الأبخرة (Fume hood) — تدفق الهواء ✓</text></g>`}
+ return ''}
+function drawHoodFront(o){const x=o.x,y=o.y,w=o.w,h=o.h,top=y-h;return `<g style="pointer-events:none"><rect x="${x+10}" y="${top+24}" width="${w-20}" height="${h*.42}" fill="rgba(200,225,245,.18)" stroke="rgba(255,255,255,.6)"/><rect x="${x+10}" y="${top+24+h*.42}" width="${w-20}" height="5" fill="#8d969f"/></g>`}
+function drawLens(){const l=O('lens');if(!l)return '';const {x,y,r,z}=l;
+ return `<defs><clipPath id="lensClip"><circle cx="${x}" cy="${y}" r="${r}"/></clipPath></defs><g clip-path="url(#lensClip)" style="pointer-events:none"><rect x="${x-r}" y="${y-r}" width="${2*r}" height="${2*r}" fill="#1b1f24"/><use href="#world" transform="translate(${x} ${y}) scale(${z}) translate(${-x} ${-y})"/></g>
+ <g data-o="lens"><circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="transparent" stroke-width="18"/><circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#2f353b" stroke-width="7"/><circle cx="${x}" cy="${y}" r="${r-4}" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="1"/><path d="M${x+r*.7},${y+r*.7} l34,34" stroke="#2f353b" stroke-width="12" stroke-linecap="round"/><text x="${x}" y="${y+r+18}" font-size="10" text-anchor="middle" fill="#1b1f24" stroke="#fff" stroke-width="3" paint-order="stroke">${z.toFixed(1)}× — عجلة الفأرة للتكبير</text></g>`}
+function render(){S.dirty=false;S._lr=performance.now();const objs=S.objs;let bg=`<rect width="1280" height="380" fill="#dfe5ea"/><rect y="372" width="1280" height="12" fill="#c5cdd4"/><rect y="380" width="1280" height="380" fill="#262b31"/><rect y="700" width="1280" height="60" fill="#1c2025"/>`;
+ bg+=`<rect x="20" y="18" width="290" height="130" rx="10" fill="rgba(255,255,255,.55)"/><text x="165" y="36" font-size="11" text-anchor="middle" fill="#3a434c">أدوات الوقاية الشخصية</text>`;
+ let out=bg;const order=['hood','rack','stand','holder','spholder','tbox','dev','tipbox','bin','spray','ppe','clock','v','hemo','cover','tissue','hook','pp','sp','mp'];
+ const drawn=new Set();const by=t=>objs.filter(o=>o.t===t);
+ order.forEach(t=>by(t).forEach(o=>{if(o===S.dragObj)return;out+=drawObj(o)}));
+ objs.forEach(o=>{if(o.t==='hood')out+=drawHoodFront(o)});
+ if(S.dragObj)out+=drawObj(S.dragObj);
+ world.innerHTML=out;lensG.innerHTML=drawLens();
+ if(S.scopeOpen)drawScope()}
+function drawObj(o){switch(o.t){case 'v':return drawV(o);case 'mp':return drawMP(o);case 'sp':return drawSP(o);case 'pp':return drawPP(o);case 'hook':return drawHook(o);case 'dev':return drawDev(o);default:return drawMisc(o)}}
+
+/* ================= panels ================= */
+function renderTabs(){$('#tabs').innerHTML=EXPS.map((e,i)=>`<button role="tab" aria-selected="${i===S.ei}" data-ex="${i}">${i+1}. ${e.tab}</button>`).join('')}
+function renderSteps(){const st=EXPS[S.ei].steps;const cur=st.findIndex((_,i)=>!S.done[i]);const last=S.done.lastIndexOf(true);
+ $('#steps').innerHTML=st.map((s,i)=>`<li class="${S.done[i]?'d':i<last?'x':i===cur?'c':''}"><div>${esc(s.t)}<div class="h">${esc(s.h)}</div></div></li>`).join('');
+ $('#how').innerHTML=cur>=0?'<b>الخطوة الحالية:</b> '+esc(st[cur].h):'<b>اكتملت خطوات البروتوكول.</b> راجع النتيجة في دفتر المختبر.'}
+function renderAlerts(){const top=S.alerts[0]?.n;$('#alerts').innerHTML=S.alerts.length?S.alerts.map((a,i)=>`<div class="al ${a.lvl}${a.n===top&&i===0?' new':''}"><time>${a.tm}</time>${esc(a.msg)}${a.fix?`<span class="fx">التصحيح: ${esc(a.fix)}</span>`:''}</div>`).join(''):'<p class="empty">لا توجد تنبيهات. أي خطأ في التقنية سيظهر هنا دون أن يوقفك.</p>'}
+function renderNB(){const e=EXPS[S.ei];let h='';
+ if(e.id==='rbc'){const cs=countSq();const N=cs.reduce((a,c)=>a+c.user,0);
+  h+=`<table><thead><tr><th>المربع</th><th>عددك</th></tr></thead><tbody>${cs.map((c,i)=>`<tr><td>${CSQN[i]}</td><td class="n">${c.user}</td></tr>`).join('')}<tr><th>المجموع N</th><th class="n">${N}</th></tr></tbody></table>`;
+  h+=`<label>كريات حمراء / µL = <input id="calcIn" inputmode="decimal" placeholder="مثال 2.3e6" value="${S.calc!=null?S.calc:''}"></label>`;
+  if(S.calc!=null){const r=rbcResult();h+=`<div class="res ${r.good?'':'bad'}"><b>النتيجة</b><ul>${r.lines.map(l=>`<li>${esc(l)}</li>`).join('')}</ul></div>`}}
+ else{const n=S.nano;h+=n.length?`<table><thead><tr><th>الوقت</th><th>ng/µL</th><th>260/280</th><th>260/230</th></tr></thead><tbody>${n.map(r=>`<tr><td>${r.at}</td><td class="n">${fx(r.conc,1)}</td><td class="n">${fx(r.r280,2)}</td><td class="n">${fx(r.r230,2)}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">قراءات NanoDrop ستظهر هنا (اعمل Blank بـ TE أولاً، ثم 1–2 µL من العينة).</p>';
+  const r=dnaResult();if(r)h+=`<div class="res ${r.good?'':'bad'}"><b>${esc(r.title)}</b><ul>${r.lines.map(l=>`<li>${esc(l)}</li>`).join('')}</ul></div>`}
+ $('#nb').innerHTML=h}
+function rbcResult(){const cs=countSq();const N=cs.reduce((a,c)=>a+c.user,0);const correct=N*1e4;const u=S.calc;const lines=[];
+ const sal=O('SAL');const bl=compIn(sal,'blood'),tot=vtot(sal);const DF=bl>0?tot/bl:0;
+ lines.push('مجموعك N = '+N+' ⇐ الحساب الصحيح من عدّك: '+N+' × 200 ÷ 0.02 µL = '+fx(correct/1e6,2)+' ×10⁶ /µL');
+ lines.push(Math.abs(u-correct)<=correct*.02+1?'حسابك صحيح.':'حسابك ('+fx(u/1e6,2)+' ×10⁶) لا يطابق الصيغة؛ راجع: N × DF × 10⁴ عند عدّ 5 مربعات متوسطة.');
+ lines.push('القيمة الحقيقية للعينة: '+fx(RBC0/1e6,2)+' ×10⁶ /µL — انحراف نتيجتك '+(u>0?fx((u-RBC0)/RBC0*100,1):'—')+'%');
+ if(DF&&Math.abs(DF-201)>15)lines.push('معامل التخفيف الفعلي '+fx(DF,0)+' وليس 200 (حجم الدم المنقول '+fV(bl)+').');
+ const w=cs.reduce((a,c)=>a+c.wrong,0),ms=cs.reduce((a,c)=>a+c.miss,0);if(w||ms)lines.push('أخطاء العدّ: '+w+' خلية لمست الحد العلوي/الأيمن وعُدّت، و'+ms+' خلية كان يجب عدّها.');
+ const h=O('hemo');if(h.ch){if(h.ch.over)lines.push('ملء زائد للحجرة رفع النتيجة.');if(h.ch.bub)lines.push('فقاعات في الحجرة قللت الخلايا في بعض المربعات.');if(h.ch.noCover)lines.push('التحميل بدون غطاء جعل العمق غير معروف.');}
+ lines.push(RBC0<4e6?'التفسير: العدد أقل من المرجع (≈4.2–5.4 ×10⁶/µL للإناث، 4.7–6.1 للذكور) — قد يشير إلى أنيميا.':'ضمن المدى المرجعي.');
+ return {good:Math.abs(u-RBC0)/RBC0<.12&&Math.abs(u-correct)<=correct*.02+1,lines}}
+function dnaResult(){const e=EXPS[S.ei];const cand=tubes().filter(v=>(v.vt==='micro'||v.vt==='micro2')&&compIn(v,'te')>=50&&solIn(v,'dna')+solIn(v,'dnaP')>.5);if(!cand.length){const te=tubes().find(v=>(v.vt==='micro'||v.vt==='micro2')&&compIn(v,'te')>=50&&v.role!=='stock');return te&&S.done.filter(Boolean).length>=EXPS[S.ei].steps.length-3?{good:false,title:'لا يوجد DNA قابل للقياس في أنبوب الـ TE',lines:['راجع التنبيهات: فقدان الراسب، عدم تحلل الخلايا، أو سحب الطبقة الخطأ.']}:null}
+ const v=cand.sort((a,b)=>(solIn(b,'dna')+solIn(b,'dnaP'))-(solIn(a,'dna')+solIn(a,'dnaP')))[0];const dna=solIn(v,'dna'),dp=solIn(v,'dnaP'),vol=vliq(v);const m=M();v.L.forEach(l=>{if(l.k!=='pel')madd(m,l.m)});v.L.forEach(l=>{if(l.k==='pel')madd(m,M({}, l.m.s))});if(v.str)madd(m,v.str);
+ const ab=absorb(M(m.c,{...m.s,dna:dna+dp,dnaP:0}));const r280=ab.a260/ab.a280,r230=ab.a260/ab.a230;const sh=(solIn(v,'shw'))/(dna+dp+1e-9);const lines=[];
+ lines.push('الأنبوب: '+vName(v)+' — '+fV(vol));lines.push('كمية الـ DNA: '+fx(dna+dp,1)+' µg ('+(dp>0.15*(dna+dp)?'جزء غير مذاب بعد: '+fx(dp,1)+' µg':'مذاب')+')');
+ lines.push('التركيز التقريبي: '+fx((dna+dp)/Math.max(vol,1)*1000,0)+' ng/µL');lines.push('النقاوة المتوقعة: A260/280 ≈ '+fx(r280,2)+' — A260/230 ≈ '+fx(r230,2));
+ if(e.id==='gdna'){lines.push(sh>.4?'الـ DNA مجزأ (قص ميكانيكي) — لن يظهر كخيوط طويلة.':'الـ DNA عالي الوزن الجزيئي (لم يتعرض لقص شديد).');if(solIn(v,'heme')>50)lines.push('تلوث بالهيموجلوبين: لون أحمر — اغسل الراسب أكثر.');if(dna+dp<60)lines.push('المردود أقل من المتوقع لـ 5 mL دم (≈100–200 µg).')}
+ if(e.id==='pci'){if(solIn(v,'phen')>.5)lines.push('بقايا فينول تخفض A260/230 وتثبط الإنزيمات.');if(v.dry>75)lines.push('الراسب جفّ أكثر من اللازم فيصعب إذابته.');if(v.dry<15&&v.dry>0)lines.push('لم يجف الراسب كفاية: بقايا أيزوبروبانول.');if(dna+dp<35)lines.push('فُقد جزء كبير من الـ DNA (طبقات أو راسب).')}
+ const tot=dna+dp,expY=e.id==='gdna'?60:25;const pure=r280>1.75&&r280<2.05&&r230>1.7,enough=tot>=expY;const good=pure&&enough;
+ if(!enough)lines.push('المردود منخفض مقارنة بالمتوقع (≥ '+expY+' µg في هذا التمرين).');return {good,title:good?'نتيجة جيدة: نقاوة ومردود مناسبان':pure?'نقاوة جيدة لكن المردود منخفض':'النقاوة تحتاج مراجعة',lines}}
+
+/* ================= microscope view ================= */
+const scC=$('#scC'),sx=scC.getContext('2d');
+function openScope(){S.scopeOpen=true;$('#scope').hidden=false;S.sc=S.sc||{obj:10,cx:180+Math.random()*600,cy:200+Math.random()*600,focus:(Math.random()<.5?-1:1)*(30+Math.random()*30)};renderTurret();drawScope()}
+function renderTurret(){$('#turret').innerHTML=[4,10,40].map(o=>`<svg viewBox="0 0 54 70" data-obj="${o}" role="button" aria-label="عدسة ${o}X"><rect x="12" y="2" width="30" height="${o===40?62:o===10?50:40}" rx="5" fill="${S.sc.obj===o?'#f2bd2c':'#9aa4ae'}"/><rect x="12" y="${o===40?40:o===10?30:20}" width="30" height="5" fill="${o===4?'#c3311c':o===10?'#e0b21b':'#2f6fe0'}"/><text x="27" y="${o===40?58:o===10?46:36}" font-size="12" text-anchor="middle" fill="#111" font-weight="700">${o}X</text></svg>`).join('')+`<div style="text-align:center;font-size:12px;color:#c9d1d9">البؤرة</div><svg viewBox="0 0 54 90" id="focusK" role="slider" aria-label="ضابط البؤرة"><rect x="10" y="4" width="34" height="82" rx="10" fill="#3b434b"/>${[...Array(12)].map((_,i)=>`<line x1="12" x2="42" y1="${10+((i*7+(S.sc.focus*2))%74+74)%74}" y2="${10+((i*7+(S.sc.focus*2))%74+74)%74}" stroke="#9aa4ae" stroke-width="2"/>`).join('')}</svg>`;$('#objLbl').textContent='العدسة: '+S.sc.obj+'X — العينية 10X'}
+function drawScope(){const h=O('hemo'),sc=S.sc;const W=scC.width;sx.save();sx.clearRect(0,0,W,W);
+ const onStage=h&&h.stage;sx.fillStyle=onStage?'#f3f1ea':'#111';sx.fillRect(0,0,W,W);
+ if(onStage){genCells();const fov={4:4500,10:1800,40:450}[sc.obj];const k=W/fov;const tx=u=>(u-sc.cx)*k+W/2,ty=u=>(u-sc.cy)*k+W/2;
+  const blur=Math.min(8,Math.abs(sc.focus)/6);sx.filter=blur>.4?`blur(${blur.toFixed(1)}px)`:'none';
+  sx.strokeStyle='rgba(60,60,60,.65)';sx.lineWidth=Math.max(.5,k*.9);
+  const line=(x1,y1,x2,y2)=>{sx.beginPath();sx.moveTo(tx(x1),ty(y1));sx.lineTo(tx(x2),ty(y2));sx.stroke()};
+  for(let i=-1;i<=2;i++){for(let j=0;j<=0;j++){}}
+  for(let g=-1000;g<=2000;g+=1000){for(const d of[-3,0,3]){line(g+d,-1000,g+d,2000);line(-1000,g+d,2000,g+d)}}
+  for(let g=0;g<=1000;g+=200){for(const d of[-2.5,0,2.5]){line(g+d,0,g+d,1000);line(0,g+d,1000,g+d)}}
+  if(sc.obj>=10){sx.lineWidth=Math.max(.4,k*.5);for(let g=0;g<=1000;g+=50){if(g%200===0)continue;line(g,0,g,1000);line(0,g,1000,g)}
+   for(const ox of[-1000,1000])for(const oy of[-1000,0,1000]){for(let g=250;g<1000;g+=250){line(ox+g,oy,ox+g,oy+1000);line(ox,oy+g,ox+1000,oy+g)}}}
+  const settled=h.ch&&now()-h.ch.at>=1;
+  S.cells&&S.cells.forEach((c,i)=>{const X=tx(c.x),Y=ty(c.y);if(X<-10||Y<-10||X>W+10||Y>W+10)return;const r=c.r*k;const hidden=c.z&&!settled;
+   sx.globalAlpha=hidden?.25:1;sx.fillStyle='rgba(190,120,110,.55)';sx.beginPath();sx.arc(X,Y,Math.max(.8,r),0,7);sx.fill();
+   if(r>3){sx.fillStyle='rgba(240,215,200,.8)';sx.beginPath();sx.arc(X,Y,r*.45,0,7);sx.fill();sx.strokeStyle='rgba(140,70,60,.8)';sx.lineWidth=1;sx.beginPath();sx.arc(X,Y,r,0,7);sx.stroke()}
+   sx.globalAlpha=1;if(S.marks.has(i)){sx.filter='none';sx.fillStyle='#1d9a55';sx.beginPath();sx.arc(X,Y,Math.max(3,r*.5),0,7);sx.fill();sx.filter=blur>.4?`blur(${blur.toFixed(1)}px)`:'none'}});
+  if(S.bub){sx.strokeStyle='rgba(30,30,30,.7)';sx.lineWidth=3;sx.beginPath();sx.arc(tx(S.bub.x),ty(S.bub.y),S.bub.r*k,0,7);sx.stroke()}
+  sx.filter='none';
+  if(!h.ch||h.ch.v<=0){sx.fillStyle='rgba(0,0,0,.55)';sx.font='16px sans-serif';sx.textAlign='center';sx.fillText('الحجرة فارغة',W/2,W/2)}}
+ else{sx.fillStyle='#ddd';sx.font='16px sans-serif';sx.textAlign='center';sx.fillText('لا توجد شريحة على المنصة',W/2,W/2)}
+ const gr=sx.createRadialGradient(W/2,W/2,W*.36,W/2,W/2,W*.5);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(0,0,0,.85)');sx.fillStyle=gr;sx.fillRect(0,0,W,W);sx.restore();
+ const cs=countSq();const N=cs.reduce((a,c)=>a+c.user,0);const cur=CSQ.findIndex(([i,j])=>Math.abs(sc.cx-(i*200+100))<100&&Math.abs(sc.cy-(j*200+100))<100);
+ $('#sFoot').innerHTML=`العدّاد اليدوي: <b>${N}</b> خلية — ${cur>=0?'أنت في مربع العد: '+CSQN[cur]+' ('+cs[cur].user+')':'خارج مربعات العد الخمسة'}<br>اسحب لتحريك المنصة، عجلة الفأرة للبؤرة، انقر على كرية لعدّها (أو لإلغائها).`}
+
+/* ================= interaction ================= */
+function svgPt(e){const p=sv.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(sv.getScreenCTM().inverse())}
+const MOVABLE=new Set(['v','mp','sp','pp','hook','tissue','cover','hemo','lens']);
+let drag=null,lastClick={id:null,t:0};
+sv.addEventListener('pointerdown',e=>{lastAct=performance.now();const el=e.target;const og=el.closest('[data-o]');if(!og)return;const id=og.dataset.o,o=O(id);if(!o)return;
+ const partEl=el.closest('[data-p]');const part=partEl&&og.contains(partEl)?partEl.dataset.p:'body';const pt=svgPt(e);
+ sv.setPointerCapture(e.pointerId);hideHover();
+ drag={id,part,k:partEl?.dataset.k,x0:pt.x,y0:pt.y,ox:(o.x??0)-pt.x,oy:(o.y??0)-pt.y,moved:false,t0:performance.now(),lastT:performance.now(),lastY:pt.y,d0:o.d,raw:o.d<=1?o.d:1.35+(o.d-1)};
+ if(part==='plunger'&&o.t==='mp'){o.noise=1+gauss()*PIP[o.model].cv}
+ if(part==='bulb'){S.holdPP=o.id;S.holdT=performance.now()}
+ if(part==='cup'||(o.t==='v'&&o.in&&O(o.in.dev)?.dk==='vortex'&&O(o.in.dev).mode==='touch')){const d=o.t==='dev'?o:O(o.in.dev);if(d.mode==='touch'&&d.slots[0]){S.hold='vortex';drag.vortexHold=true}}
+ e.preventDefault()});
+sv.addEventListener('pointermove',e=>{const pt=svgPt(e);if(!drag){hover(e,pt);return}lastAct=performance.now();const o=O(drag.id);if(!o)return;const dx=pt.x-drag.x0,dy=pt.y-drag.y0;if(Math.hypot(dx,dy)>3)drag.moved=true;
+ if(drag.vortexHold){if(!drag.moved)return;drag.vortexHold=false;S.hold=null}
+ if(drag.part==='plunger'){let raw=clamp(drag.raw+dy/26,0,1.9);const d=raw<=1?raw:raw<1.35?1:Math.min(1.5,1+(raw-1.35));const tN=performance.now();const fast=d<o.d&&(o.d-d)/(Math.max(8,tN-drag.lastT))>.006;drag.lastT=tN;plungerTo(o,d,fast);schedule();return}
+ if(drag.part==='knob'){if(!drag.moved)return;const st=Math.round((-(pt.y-drag.lastY))/3);if(st){const P=PIP[o.model];const big=Math.abs(pt.y-drag.lastY)>7;setVol(o,o.vol+st*(big?P.coarse/2:P.fine));drag.lastY=pt.y;schedule()}return}
+ if(drag.part==='wheel'){const dv=-(pt.y-drag.lastY)*25;const tN=performance.now();const rate=Math.abs(dv)/Math.max(.008,(tN-drag.lastT)/1000);drag.lastT=tN;drag.lastY=pt.y;o.rot=(o.rot||0)+dv/10;spMove(o,dv,rate);schedule();return}
+ if(drag.part==='dial'){const st=Math.round(-(pt.y-drag.lastY)/4);if(st){dialChange(o,drag.k,st);drag.lastY=pt.y;schedule()}return}
+ if(drag.part!=='body'&&drag.part!=='wear')return;
+ if(!MOVABLE.has(o.t)||!drag.moved)return;
+ if(o.t==='v'&&o.in){const d=O(o.in.dev);if((d.dk==='cent'||d.dk==='mcent')&&(d.lid!=='open'||d.run))return;if(d.dk==='freezer'&&d.door!=='open')return;d.slots[o.in.slot]=null;o.in=null}
+ if(o.t==='hemo'&&o.stage){o.stage=false}
+ if(o.t==='cover'&&o.on){const h=O(o.on);h.cover=null;o.on=null;if(h.ch&&h.ch.v>0){h.ch=null;S.cellsKey=null;note('warn','رفعت الغطاء بعد التحميل: ضاعت العينة من الحجرة.','نظّف وأعد التحميل.')}}
+ S.dragObj=o;sv.classList.add('dragging');
+ let nx=pt.x+drag.ox,ny=pt.y+drag.oy;
+ if(['mp','sp','pp','hook'].includes(o.t)){o._follow=null;const prev=tipInfo(o.x,o.y);[nx,ny]=constrain(nx,ny);o.x=nx;o.y=ny;const info=tipInfo(nx,ny);enterCheck(o.t==='mp'?o:o,info,prev);if(o.t==='hook')hookMove(o)}
+ else{o.x=clamp(nx,10,1270);o.y=clamp(ny,40,750);if(o.t==='hemo'&&o.cover){}}
+ S.dirty=true;schedule()});
+function endDrag(e){if(!drag)return;const o=O(drag.id);const pt=svgPt(e);sv.classList.remove('dragging');const dd=drag;drag=null;S.dragObj=null;S.hold=null;
+ if(dd.part==='bulb'){S.holdPP=null}
+ if(!o){schedule();return}
+ if(!dd.moved){click(o,dd.part,e,pt);schedule();return}
+ if(dd.part==='body'&&MOVABLE.has(o.t))drop(o,pt);
+ S.dirty=true;schedule()}
+sv.addEventListener('pointerup',endDrag);sv.addEventListener('pointercancel',endDrag);
+sv.addEventListener('dblclick',e=>{const og=e.target.closest('[data-o]');if(!og)return;const o=O(og.dataset.o);const pe=e.target.closest('[data-p]');
+ if(o&&o.t==='mp'&&pe&&pe.dataset.p==='plunger'){plungerTo(o,0,true);schedule()}});
+sv.addEventListener('wheel',e=>{const lz=O('lens');if(lz){const pt=svgPt(e);if(Math.hypot(pt.x-lz.x,pt.y-lz.y)<lz.r+10){lz.z=clamp(lz.z*(e.deltaY<0?1.15:.87),1.5,9);e.preventDefault();schedule();return}}const og=e.target.closest('[data-o]');if(!og)return;const o=O(og.dataset.o);if(!o)return;const pe=e.target.closest('[data-p]');const part=pe?pe.dataset.p:'body';const s=e.deltaY<0?1:-1;
+ if(o.t==='lens'){o.z=clamp(o.z*(s>0?1.15:.87),1.5,9);e.preventDefault();schedule();return}
+ if(o.t==='mp'&&part==='knob'){const P=PIP[o.model];setVol(o,o.vol+s*(e.shiftKey?P.coarse:P.fine));e.preventDefault();schedule();return}
+ if(o.t==='sp'&&part==='wheel'){spMove(o,s*(e.shiftKey?20:100),300);o.rot=(o.rot||0)+s*10;e.preventDefault();schedule();return}
+ if(o.t==='dev'&&part==='dial'){dialChange(o,pe.dataset.k,s);e.preventDefault();schedule()}},{passive:false});
+function dialChange(d,k,st){if(d.run&&(k==='rpm'||k==='min'))return;if(k==='rpm')d.rpm=clamp(d.rpm+st*(d.dk==='cent'?100:500),500,d.max);if(k==='min')d.min=clamp(d.min+st,1,60);if(k==='spd')d.spd=clamp(d.spd+st,1,10);if(k==='set')d.set=clamp(d.set+st,20,99);d.msg='';S.dirty=true}
+function click(o,part,e,pt){const t=performance.now();
+ if(o.t==='ppe'){S.ppe[o.k]=!S.ppe[o.k];S.dirty=true;return}
+ if(o.t==='clock'){S.spd=(S.spd+1)%SPEEDS.length;S.dirty=true;return}
+ if(o.t==='mp'){if(part==='eject'){ejectTip(o);return}if(part==='knob'){openVolEdit(o,e);return}return}
+ if(o.t==='dev'){if(part==='lid'){if(o.run)return;o.lid=o.lid==='open'?'closed':'open';o.msg='';S.dirty=true;return}if(part==='start'||part==='switch'||part==='pwr'){devStart(o);return}
+  if(part==='door'){o.door=o.door==='open'?'closed':'open';S.dirty=true;return}if(part==='eyepiece'){S.scopeOpen?closeScope():openScope();return}if(part==='arm'){nanoArm(o);return}return}
+ if(o.t==='v'){if(part==='cap'){if(o.cap==null)return;if(o.in&&['cent','mcent'].includes(O(o.in.dev).dk))return;
+   const p=S.objs.find(q=>(q.t==='mp'||q.t==='sp'||q.t==='pp'||q.t==='hook')&&tipInfo(q.x,q.y).v===o);if(o.cap==='open'&&p){note('info','أخرج الطرف من الأنبوب قبل إغلاقه.','');return}
+   o.cap=o.cap==='open'?'closed':'open';S.dirty=true;return}
+  S.sel=o.id;S.dirty=true;
+  if(lastClick.id===o.id&&t-lastClick.t<420){if(o.cap==='closed'||o.cap==='open'){if(!(o.in&&['cent','mcent','heat'].includes(O(o.in.dev).dk)))invert(o)}lastClick={id:null,t:0}}else lastClick={id:o.id,t};return}}
+function invert(v){if(v.vt==='bottle'||v.vt==='amber'||v.vt==='beaker')return;mixVessel(v,'inv',1);v._flip=performance.now();if(v.L.some(l=>l.m.c.blood))ppeCheck('blood')}
+function drop(o,pt){
+ if(o.t==='mp'){const tb=S.objs.find(b=>b.t==='tipbox'&&o.x>b.x-4&&o.x<b.x+62&&o.y>b.y-54&&o.y<b.y+4);if(tb){if(!o.tip){attachTip(o,tb.k);o.y=tb.y-48}else note('info','يوجد Tip مركّب بالفعل.','');}
+  const st=O('stand');if(st&&Math.abs(o.x-st.x)<70&&o.y>st.y-140){o.x=o.hx;o.y=o.hy;if(o.tip&&segsVol(o.tip.segs.filter(s=>s.k==='liq'))>.1)note('warn','علّقت المايكروبايبيت والطرف به سائل — قد يتسرب إلى داخلها.','فرّغ الطرف واقذفه قبل التعليق.')}return}
+ if(o.t==='sp'||o.t==='pp'||o.t==='hook'){const bin=O('bin');if(bin&&Math.abs(o.x-bin.x)<40&&o.y>bin.y-80&&o.y<bin.y+10){const fresh=o.t==='sp'?{id:'SP'+(++S.spn),t:'sp',x:O('sph').x,y:YF-12,segs:[],cap:10000,touched:new Set(),used:false}:o.t==='pp'?{id:'PP'+(++S.spn),t:'pp',x:O('pph').x-6,y:YF-30,segs:[],sq:0,touched:new Set(),used:false}:null;
+   const i=S.objs.indexOf(o);S.objs.splice(i,1);delete S.o[o.id];if(fresh)add(fresh);else note('info','لا تلقِ الخطاف في النفايات.','');return}return}
+ if(o.t==='lens')return;
+ if(o.t==='tissue'){const h=S.objs.find(q=>q.t==='hemo'&&Math.abs(o.x-q.x)<64&&Math.abs(o.y-q.y)<30);const c=S.objs.find(q=>q.t==='cover'&&!q.on&&Math.abs(o.x-q.x)<40&&Math.abs(o.y-q.y)<30);const sp=S.objs.find(q=>q.t==='spray'&&Math.abs(o.x-q.x)<30&&o.y>q.y-100&&o.y<q.y+10);const n=S.objs.find(q=>q.t==='dev'&&q.dk==='nano'&&o.x>q.x&&o.x<q.x+q.w&&o.y>q.y-q.h&&o.y<q.y+10);const bin=O('bin');
+  if(sp){o.wet=true;note('info','رطّبت المنديل بإيثانول 70%.','','wet');}
+  else if(h){if(h.cover){note('info','ارفع الغطاء أولاً لتنظيف الشريحة.','');}else{if(!o.wet)note('warn','مسحت الشريحة بمنديل جاف: لا يزيل الدهون والبصمات جيداً.','رطّب المنديل بإيثانول 70% أولاً.','dry');h.clean=o.wet;h.wetAt=now();if(h.ch){h.ch=null;S.cellsKey=null}o.used++}}
+  else if(c){if(!o.wet)note('warn','مسحت الغطاء بمنديل جاف.','رطّب المنديل بإيثانول 70% أولاً.','dry2');c.clean=o.wet;c.wetAt=now();o.used++}
+  else if(n){n.ped=null;n.carry=0;n.measured=false;note('info','مسحت قاعدة القياس في NanoDrop.','','wipe')}
+  else if(bin&&Math.abs(o.x-bin.x)<40&&o.y>bin.y-80){const tb=O('tbox');o.x=tb.x;o.y=tb.y-40;o.wet=false;o.used=0;return}
+  return}
+ if(o.t==='cover'){const h=S.objs.find(q=>q.t==='hemo'&&Math.abs(pt.x-q.x)<64&&Math.abs(pt.y-q.y)<40);if(h&&!h.cover){h.cover=o.id;o.on=h.id;if(now()-h.wetAt<1||now()-o.wetAt<1)note('warn','وضعت الغطاء والإيثانول لم يجف بعد: قد يخفف العينة ويكوّن فقاعات.','انتظر دقيقة حتى يجف.','wetcov');if(!o.clean)note('warn','الغطاء غير نظيف: الأتربة تعطي حطاماً يُخلط بالخلايا.','امسحه بإيثانول 70%.','dcov')}return}
+ if(o.t==='hemo'){const sc=S.objs.find(q=>q.t==='dev'&&q.dk==='scope');if(sc&&pt.x>sc.x&&pt.x<sc.x+sc.w&&pt.y>sc.y-150&&pt.y<sc.y-60){o.stage=true;o.x=sc.x+73;o.y=sc.y-104}else{o.y=YF-6}return}
+ if(o.t==='v'){for(const d of S.objs.filter(q=>q.t==='dev'&&q.acc)){const inX=pt.x>d.x-6&&pt.x<d.x+d.w+6,inY=pt.y>d.y-d.h-70&&pt.y<d.y+6;if(!inX||!inY)continue;
+   if(!d.acc.includes(o.vt)){note('info',VT[o.vt].n+' لا يناسب '+DEVN[d.dk]+'.','');break}
+   if((d.dk==='cent'||d.dk==='mcent')&&(d.lid!=='open'||d.run)){note('info','غطاء '+DEVN[d.dk]+' مغلق — افتحه بالضغط عليه.','');break}
+   if(d.dk==='freezer'&&d.door!=='open'){note('info','افتح باب المجمد أولاً.','');break}
+   let best=-1,bd=1e9;d.slots.forEach((s,i)=>{if(s)return;const [x,y]=slotPos(d,i);const dist=Math.hypot(pt.x-x,pt.y-y);if(dist<bd){bd=dist;best=i}});if(best<0){note('info','لا يوجد موضع فارغ.','');break}
+   d.slots[best]=o.id;o.in={dev:d.id,slot:best};const [x,y]=slotPos(d,best);o.x=x;o.y=({vortex:d.y-d.h+46,heat:d.y-d.h+48,rotary:d.y-28,freezer:d.y-8})[d.dk]??y;
+   if(d.dk==='freezer'&&o.L.some(l=>(l.m.c.etoh||0)>0))0;if(d.dk==='rotary'&&o.cap==='open')note('warn','الأنبوب مفتوح على الخلاط الدوار.','أغلقه قبل التشغيل.');
+   if(d.dk==='heat'&&o.cap==='open')note('warn','أنبوب مفتوح في الحاضنة.','أغلق الغطاء لمنع التبخر.','hopen');
+   return}
+  for(const r of S.objs.filter(q=>q.t==='rack')){const w=r.n*r.sp+20;const fit=r.kind==='big'?['f15','edta']:['micro','micro2'];if(pt.x>r.x&&pt.x<r.x+w&&pt.y>r.y-120&&pt.y<r.y+20&&fit.includes(o.vt)){
+    let best=-1,bd=1e9;for(let i=0;i<r.n;i++){const x=r.x+15+i*r.sp+(r.kind==='big'?8:0);if(tubes().some(t=>t!==o&&!t.in&&Math.abs(t.x-x)<4&&Math.abs(t.y-r.y)<4))continue;const dist=Math.abs(pt.x-x);if(dist<bd){bd=dist;best=i}}
+    if(best>=0){o.x=r.x+15+best*r.sp+(r.kind==='big'?8:0);o.y=r.y;return}}}
+  const hood=S.objs.find(q=>q.t==='hood');if(hood&&pt.x>hood.x&&pt.x<hood.x+hood.w&&pt.y<hood.y+20&&pt.y>hood.y-hood.h){o.y=hood.y-4;return}
+  o.y=pt.y<(YB+YF)/2?YB:YF;return}}
+function openVolEdit(p,e){const ed=$('#volEdit');const r=$('#stage').getBoundingClientRect();ed.hidden=false;ed.style.left=(e.clientX-r.left+12)+'px';ed.style.top=(e.clientY-r.top-18)+'px';ed.value=p.vol;ed.dataset.id=p.id;ed.focus();ed.select()}
+$('#volEdit').addEventListener('keydown',e=>{if(e.key==='Enter'){commitVol()}if(e.key==='Escape'){e.target.hidden=true}});
+$('#volEdit').addEventListener('blur',()=>commitVol());
+function commitVol(){const ed=$('#volEdit');if(ed.hidden)return;const p=O(ed.dataset.id);ed.hidden=true;const v=parseFloat(ed.value);if(p&&isFinite(v)){setVol(p,v);schedule()}}
+function hover(e,pt){const og=e.target.closest&&e.target.closest('[data-o]');const hv=$('#hover');if(!og){hv.style.display='none';return}const o=O(og.dataset.o);if(!o){hv.style.display='none';return}
+ const txt=describe(o);if(!txt){hv.style.display='none';return}const r=$('#stage').getBoundingClientRect();hv.textContent=txt;hv.style.display='block';
+ let lx=e.clientX-r.left+16,ly=e.clientY-r.top+14;if(lx>r.width-310)lx=e.clientX-r.left-310;hv.style.left=lx+'px';hv.style.top=Math.min(ly,r.height-120)+'px'}
+function hideHover(){$('#hover').style.display='none'}
+sv.addEventListener('pointerleave',hideHover);
+function describe(o){if(o.t==='v'){const tot=vtot(o);let s=vName(o)+'\n'+(o.cap?('الغطاء: '+(o.cap==='open'?'مفتوح':'مغلق')+'\n'):'')+(tot>0?'الحجم ≈ '+fV(Math.round(tot/ (tot>1000?50:tot>100?5:.5))*(tot>1000?50:tot>100?5:.5)):'فارغ');
+  if(o.L.length>1||o.L.some(l=>l.k!=='liq'))s+='\nالطبقات (من أعلى): '+[...o.L].reverse().map(l=>layerName(l)).join(' / ');if(o.str)s+='\nخيوط DNA مرئية';if(o.contam.size)s+='\n⚠ ملوّث';
+  if(o.in){const d=O(o.in.dev);s+='\nداخل: '+DEVN[d.dk]}s+='\n(نقر مزدوج = قلب الأنبوب)';return s}
+ if(o.t==='mp'){const P=PIP[o.model];let s=o.model+' — '+P.min+'–'+P.max+' µL\nالعداد: '+fx(o.vol,P.dec)+' µL\nالـ Tip: '+(o.tip?TIPS[o.tip.k].n+(o.tip.used?' (مستعمل)':' (جديد)'):'لا يوجد')+'\nالمكبس: '+(o.d<.02?'راحة':o.d<1.02?'التوقف الأول':'التوقف الثاني');s+='\nاسحب الزر العلوي لأسفل/لأعلى للمكبس، واسحب على العداد أو انقر عليه لضبط الحجم';return s}
+ if(o.t==='sp')return 'ماصة مدرجة 10 mL + مضخة\nأدر العجلة الجانبية (اسحب لأعلى = سحب، لأسفل = تفريغ) أو استخدم عجلة الفأرة\nاقرأ التدريج بالعدسة المكبرة. ألقِ المستعملة في سلة النفايات لتأخذ جديدة.';
+ if(o.t==='pp')return 'ماصة باستور\nاضغط مطولاً على الانتفاخ الأحمر للتفريغ، واتركه للسحب.';
+ if(o.t==='hook')return 'خطاف زجاجي (ماصة باستور مغلقة بشكل U)\nحرّكه داخل خيوط الـ DNA لالتقاطها.';
+ if(o.t==='dev'){return DEVN[o.dk]+({cent:'\nانقر الغطاء لفتحه، اسحب الأنابيب للمواضع، اسحب القرصين لأعلى/لأسفل، ثم START',mcent:'\nانقر الغطاء لفتحه، ضع الأنابيب متقابلة، اضبط القرصين ثم START',vortex:'\nالمفتاح: OFF / TOUCH (اضغط مطولاً على الأنبوب) / ON',heat:'\nاسحب قرص SET لضبط الحرارة',scope:'\nضع الشريحة على المنصة ثم انقر العدسة العينية',nano:'\nارفع الذراع، ضع 1–2 µL على القاعدة، ثم أنزل الذراع للقياس. امسح بمنديل بين العينات',freezer:'\nانقر الباب لفتحه',rotary:'\nضع الأنبوب ثم شغّل المفتاح'}[o.dk]||'')}
+ if(o.t==='hemo')return 'شريحة العد (Hemocytometer)\n'+(o.clean?'نظيفة':'غير نظيفة')+(o.cover?' — عليها الغطاء':'')+(o.ch?'\nمحملة: '+fx(o.ch.v,1)+' µL':'')+'\nالتحميل عند الفتحة V على حافة الغطاء (يسار)';
+ if(o.t==='tipbox')return TIPS[o.k].n+'\nأنزل المايكروبايبيت عليها لتركيب Tip';if(o.t==='tissue')return 'منديل خالٍ من الوبر'+(o.wet?' (مبلل بإيثانول 70%)':'')+'\nاسحبه إلى البخاخ لترطيبه أو إلى الشريحة/NanoDrop للمسح';
+ if(o.t==='lens')return 'عدسة مكبرة — اسحبها فوق أي شيء، وعجلة الفأرة للتكبير';if(o.t==='clock')return 'ساعة الحائط — اضغط لتغيير سرعة الزمن (التلقائي يسرّع وقت الانتظار عند عدم لمسك لأي شيء)';
+ if(o.t==='bin')return 'سلة نفايات الرؤوس والماصات';if(o.t==='spray')return 'بخاخ إيثانول 70%';return ''}
+/* scope interactions */
+let sdrag=null;
+scC.addEventListener('pointerdown',e=>{sdrag={x:e.clientX,y:e.clientY,cx:S.sc.cx,cy:S.sc.cy,moved:false};scC.setPointerCapture(e.pointerId)});
+scC.addEventListener('pointermove',e=>{if(!sdrag)return;const r=scC.getBoundingClientRect();const fov={4:4500,10:1800,40:450}[S.sc.obj];const k=fov/r.width;const dx=e.clientX-sdrag.x,dy=e.clientY-sdrag.y;if(Math.hypot(dx,dy)>4)sdrag.moved=true;if(sdrag.moved){S.sc.cx=clamp(sdrag.cx-dx*k,-800,1800);S.sc.cy=clamp(sdrag.cy-dy*k,-800,1800);drawScope()}});
+scC.addEventListener('pointerup',e=>{if(!sdrag)return;const d=sdrag;sdrag=null;if(d.moved)return;const r=scC.getBoundingClientRect();const fov={4:4500,10:1800,40:450}[S.sc.obj];const k=fov/r.width;const wx=S.sc.cx+(e.clientX-r.left-r.width/2)*k,wy=S.sc.cy+(e.clientY-r.top-r.height/2)*k;
+ if(!S.cells)return;let best=-1,bd=1e9;S.cells.forEach((c,i)=>{const dd=Math.hypot(c.x-wx,c.y-wy);if(dd<c.r+Math.max(2,3*k)&&dd<bd){bd=dd;best=i}});
+ if(best>=0){const h=O('hemo');if(Math.abs(S.sc.focus)>12){note('info','الصورة غير واضحة — اضبط البؤرة قبل العد.','','focus')}if(S.sc.obj<40)note('info','العد أدق باستخدام عدسة 40X.','','obj');S.marks.has(best)?S.marks.delete(best):S.marks.add(best);drawScope();S.nbDirty=true;checkSteps()}});
+scC.addEventListener('wheel',e=>{S.sc.focus+=e.deltaY<0?2:-2;renderTurret();drawScope();e.preventDefault()},{passive:false});
+$('#turret').addEventListener('click',e=>{const s=e.target.closest('[data-obj]');if(!s)return;S.sc.obj=+s.dataset.obj;renderTurret();drawScope()});
+let fdrag=null;$('#turret').addEventListener('pointerdown',e=>{if(e.target.closest('#focusK')){fdrag=e.clientY;e.target.setPointerCapture(e.pointerId)}});
+$('#turret').addEventListener('pointermove',e=>{if(fdrag==null)return;S.sc.focus+=(fdrag-e.clientY)*.5;fdrag=e.clientY;renderTurret();drawScope()});
+$('#turret').addEventListener('pointerup',()=>fdrag=null);
+function closeScope(){S.scopeOpen=false;$('#scope').hidden=true}
+$('#scClose').addEventListener('click',closeScope);
+/* tabs & notebook */
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-ex]');if(b)go(+b.dataset.ex)});
+$('#nb').addEventListener('change',e=>{if(e.target.id==='calcIn'){const raw=e.target.value.replace(/[×x]\s*10\^?/i,'e').replace(/\s/g,'');const v=parseFloat(raw);S.calc=isFinite(v)?v:null;S.nbDirty=true;checkSteps();renderNB()}});
+/* pasteur bulb hold + vortex touch handled in loop */
+function holdLoop(){if(S&&S.holdPP){const pp=O(S.holdPP);if(pp){const sq=clamp((performance.now()-S.holdT)/300,0,1);ppSqueeze(pp,sq);schedule()}}
+ else if(S){S.objs.forEach(o=>{if(o.t==='pp'&&o.sq>0){ppSqueeze(o,Math.max(0,o.sq-.06));schedule()}})}}
+function go(i){if(S)closeScope();EI=i;if(!STATES[i]){S={ei:i,objs:[],o:{},t:0,spd:0,alerts:[],an:0,done:[],skipWarn:{},ppe:{},nano:[],tipsUsed:0,spn:1,calc:null,marks:new Set(),cells:null};STATES[i]=S;EXPS[i].build()}S=STATES[i];
+ $('#eTitle').textContent=EXPS[i].title;$('#eObj').textContent=EXPS[i].obj;renderTabs();renderSteps();renderAlerts();renderNB();S.dirty=true;schedule()}
+window.__lab={VT,v2h,h2v,yOfH,vtot,get S(){return S},O:id=>O(id),go,plungerTo,setVol,attachTip,ejectTip,spMove,ppSqueeze,mixVessel,invert,separate,devStart,step,drop,constrain,tipInfo,enterCheck,dialChange,nanoArm,countSq,genCells,hookMove,openScope,checkSteps,compIn,solIn,vtot,click:(id,part)=>click(O(id),part,{clientX:0,clientY:0},{x:0,y:0}),
+ moveTool(id,x,y){const o=O(id);o._follow=null;const prev=tipInfo(o.x,o.y);const [nx,ny]=constrain(x,y);o.x=nx;o.y=ny;enterCheck(o,tipInfo(nx,ny),prev);if(o.t==='hook')hookMove(o);S.dirty=true}};
+go(0);
+setInterval(()=>{tick();holdLoop()},50);
+}
+</script>
+</body>
+</html>
